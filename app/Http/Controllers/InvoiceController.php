@@ -126,8 +126,12 @@ class InvoiceController extends Controller
      */
     public function create(Request $request)
     {
-        $companias_global = empty(session('cia')) ? company_id_arr() : company_id_arr();
-        company_id_arr();
+        //$companias_global = empty(session('cia')) ? company_id_arr() : company_id_arr();
+		//$companias_global = company_id_arr();
+		$companias_global = \App\Company::whereIn('business_name', ['Pentacar', 'Paternal'])
+    ->pluck('id')
+    ->toArray();
+        //company_id_arr();
         $idCar = $request->get('idCar', false);
         $idProduct = $request->get('idProduct', false);
 
