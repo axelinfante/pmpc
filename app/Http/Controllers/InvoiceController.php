@@ -7870,7 +7870,16 @@ public function probarWhatsApp()
     try {
         // 1. Prueba con un usuario de la BD (cambia el ID por el tuyo o el de prueba)
         $usuario = User::find(2);
+		//$usuarios = User::whereIn('id', [1, 5, 8])->get();
+		Notification::send($usuario, new MensajeWhatsAppGeneral('Aviso General', 'Mensaje para el equipo'));
+		$numeros = ['584141047679', '5491159625456'];
+		$destinatarios = collect($numeros)->map(function ($numero) {
+			return (object) ['phone_number' => $numero];
+		});
 		
+		Notification::send($destinatarios, new MensajeWhatsAppGeneral('Prueba de Mensaje ',
+			'Este es un mensaje de prueba desde el controlador.'));
+
 		
 /*		Notification::send($usuario, new MensajeWhatsAppGeneral(
 			'Prueba de Campanita ',
@@ -7878,23 +7887,6 @@ public function probarWhatsApp()
 			url('/dashboard')
 		));*/
 		
-//		return "✅ Notificación de prueba enviada correctamente para: " . ($usuario->phone_number ?? $usuario->phone ?? 'Sin teléfono');
-        // Si quieres probar con varios números sueltos sin tocar la BD, descomenta esto:
-        
-        $numeros = ['+584141047679', '+5491155676904','+5491159625456'];
-        foreach ($numeros as $numero) {
-            Notification::route('whatsapp', $numero)
-                ->notify(new MensajeWhatsAppGeneral("Prueba de envío múltiple "," esta es una prueba automática"));
-        }
-       // return "Notificaciones enviadas a la cola.";
-        
-
-        // 2. Mensaje y PDF opcional (pon null para probar solo texto primero)
-        $mensaje = "Hola {$usuario->name}, esta es una prueba automática desde.";
-        $urlPdf = null; // Ej: "https://w3.org"
-
-        // 3. Ejecuta el envío
-        Notification::send($usuario, new MensajeWhatsAppGeneral("Prueba de envío múltiple",$mensaje, $urlPdf));
 
         return "✅ Notificación de prueba enviada correctamente para: " . ($usuario->phone_number ?? $usuario->phone ?? 'Sin teléfono');
 
