@@ -7870,7 +7870,15 @@ public function probarWhatsApp()
     try {
         // 1. Prueba con un usuario de la BD (cambia el ID por el tuyo o el de prueba)
         $usuario = User::find(2);
-
+		
+		
+/*		Notification::send($usuario, new MensajeWhatsAppGeneral(
+			'Prueba de Campanita ',
+			'Este es un mensaje de prueba desde el controlador.',
+			url('/dashboard')
+		));*/
+		
+//		return "✅ Notificación de prueba enviada correctamente para: " . ($usuario->phone_number ?? $usuario->phone ?? 'Sin teléfono');
         // Si quieres probar con varios números sueltos sin tocar la BD, descomenta esto:
         
         $numeros = ['584141047679', '5491155676904','5491159625456'];
