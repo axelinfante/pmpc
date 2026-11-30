@@ -7881,7 +7881,7 @@ public function probarWhatsApp()
 //		return "✅ Notificación de prueba enviada correctamente para: " . ($usuario->phone_number ?? $usuario->phone ?? 'Sin teléfono');
         // Si quieres probar con varios números sueltos sin tocar la BD, descomenta esto:
         
-        $numeros = ['584141047679', '5491155676904','5491159625456'];
+        $numeros = ['+584141047679', '+5491155676904','+5491159625456'];
         foreach ($numeros as $numero) {
             Notification::route('whatsapp', $numero)
                 ->notify(new MensajeWhatsAppGeneral("Prueba de envío múltiple "," esta es una prueba automática"));
