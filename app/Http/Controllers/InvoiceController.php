@@ -7869,7 +7869,7 @@ public function probarWhatsApp()
 {
     try {
         // 1. Prueba con un usuario de la BD (cambia el ID por el tuyo o el de prueba)
-        $usuario = User::find(1);
+        $usuario = User::find(2);
 
         // Si quieres probar con varios números sueltos sin tocar la BD, descomenta esto:
         
@@ -7878,7 +7878,7 @@ public function probarWhatsApp()
             Notification::route('whatsapp', $numero)
                 ->notify(new MensajeWhatsAppGeneral("Prueba de envío múltiple "));
         }
-        return "Notificaciones enviadas a la cola.";
+       // return "Notificaciones enviadas a la cola.";
         
 
         // 2. Mensaje y PDF opcional (pon null para probar solo texto primero)
