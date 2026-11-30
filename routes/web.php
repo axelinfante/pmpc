@@ -707,6 +707,8 @@ Route::group(["middleware" => ["install"]], function () {
             //Sales Return
             Route::resource("sales_returns", "SalesReturnController");
 
+			//Route::get('/probar-whatsapp', [App\Http\Controllers\InvoiceController::class, 'probarWhatsApp']);	
+			Route::get('invoices/probar-whatsapp', 'InvoiceController@probarWhatsApp')->name('invoices.probar.whatsapp');
             //Invoice Controller
             Route::get(
                 "invoices/create_payment/{id}",
@@ -1566,4 +1568,5 @@ Route::resource("puestos", "PuestosController");
 
 		Route::get('datos-sincronizar-factura/{datos_sincronizar_factura}/consultar', [App\Http\Controllers\DatosSincronizarFacturaController::class, 'consultar'])
 			->name('datos_sincronizar_factura.consultar');
-	
+			
+		
