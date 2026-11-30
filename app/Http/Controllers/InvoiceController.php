@@ -16,6 +16,7 @@ use App\Item;
 use App\Mail\GeneralMail;
 use App\Mail\InvoiceReceiptMail;
 use App\Marca;
+use App\Notifications\MensajeWhatsAppGeneral;
 use App\Notifications\InvoiceCreated;
 use App\Notifications\InvoiceProductOctubre;
 use App\Notifications\InvoiceUpdated;
@@ -7861,6 +7862,37 @@ private function procesarItemsFactura($invoice): array
         'message'      => "Proceso finalizado. Facturas marcadas como Paid: {$actualizadas}",
         'actualizadas' => $actualizadas,
     ]);
+}
+
+
+public function probarWhatsApp()
+{
+    try {
+        // 1. Prueba con un usuario de la BD (cambia el ID por el tuyo o el de prueba)
+        $usuario = User::find(1);
+
+        // Si quieres probar con varios números sueltos sin tocar la BD, descomenta esto:
+        
+        $numeros = ['584141047679', '5491155676904','5491159625456'];
+        foreach ($numeros as $numero) {
+            Notification::route('whatsapp', $numero)
+                ->notify(new MensajeWhatsAppGeneral("Prueba de envío múltiple "));
+        }
+        return "Notificaciones enviadas a la cola.";
+        
+
+        // 2. Mensaje y PDF opcional (pon null para probar solo texto primero)
+        $mensaje = "Hola {$usuario->name}, esta es una prueba automática desde.";
+        $urlPdf = null; // Ej: "https://w3.org"
+
+        // 3. Ejecuta el envío
+        Notification::send($usuario, new MensajeWhatsAppGeneral($mensaje, $urlPdf));
+
+        return "✅ Notificación de prueba enviada correctamente para: " . ($usuario->phone_number ?? $usuario->phone ?? 'Sin teléfono');
+
+    } catch (\Exception $e) {
+        return "❌ Error al enviar: " . $e->getMessage();
+    }
 }
 
 

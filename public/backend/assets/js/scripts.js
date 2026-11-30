@@ -302,7 +302,53 @@
 		return false;
 	});
 
-	$(document).on('click','.btn-remove-invoice',function(){
+	$(document).on('click', '.btn-remove-invoice', function(e) {
+    e.preventDefault();
+    
+    // Busca el formulario padre; si el botón está fuera, busca el formulario más cercano o por ID
+    let form = $(this).closest('form');
+    if (form.length === 0) {
+        console.error('No se encontró ningún <form> contenedor para este botón.');
+        return;
+    }
+
+    Swal.fire({
+        title: $lang_alert_title,
+        text: $lang_alert_message,
+        input: 'text',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: $lang_confirm_button_text,
+        cancelButtonText: $lang_cancel_button_text,
+        inputValidator: (value) => {
+            if (!value || value.trim() === '') {
+                return 'Debe escribir un motivo o nota antes de continuar.';
+            }
+        }
+    }).then((result) => {
+        // Compatibilidad con versiones nuevas (isConfirmed) y antiguas (result.value)
+        if (result.isConfirmed || (result.value !== undefined && result.dismiss === undefined)) {
+            
+            // Evita duplicar el input si falló antes
+            form.find('input[name="note"]').remove();
+
+            $('<input>').attr({
+                type: 'hidden',
+                name: 'note',
+                value: result.value.trim()
+            }).appendTo(form);
+
+            // Fuerza el envío nativo evitando conflictos si existe un botón name="submit"
+            HTMLFormElement.prototype.submit.call(form[0]);
+        }
+    });
+});
+
+
+
+	$(document).on('click','.btn-remove-invoice_old',function(){
 		//Sweet Alert for delete action
 		Swal.fire({
 		  title: $lang_alert_title,
