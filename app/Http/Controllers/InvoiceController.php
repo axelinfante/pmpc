@@ -7884,7 +7884,7 @@ public function probarWhatsApp()
         $numeros = ['584141047679', '5491155676904','5491159625456'];
         foreach ($numeros as $numero) {
             Notification::route('whatsapp', $numero)
-                ->notify(new MensajeWhatsAppGeneral("Prueba de envío múltiple "));
+                ->notify(new MensajeWhatsAppGeneral("Prueba de envío múltiple "," esta es una prueba automática"));
         }
        // return "Notificaciones enviadas a la cola.";
         
@@ -7894,7 +7894,7 @@ public function probarWhatsApp()
         $urlPdf = null; // Ej: "https://w3.org"
 
         // 3. Ejecuta el envío
-        Notification::send($usuario, new MensajeWhatsAppGeneral($mensaje, $urlPdf));
+        Notification::send($usuario, new MensajeWhatsAppGeneral("Prueba de envío múltiple",$mensaje, $urlPdf));
 
         return "✅ Notificación de prueba enviada correctamente para: " . ($usuario->phone_number ?? $usuario->phone ?? 'Sin teléfono');
 

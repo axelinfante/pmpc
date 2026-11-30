@@ -23,7 +23,7 @@ class MensajeWhatsAppGeneral extends Notification implements ShouldQueue
     public function __construct(string $titulo, string $mensaje, ?string $urlDestino = null, ?string $urlPdf = null)
     {
         $this->titulo = $titulo;
-        $this->mensaje = $mensaje;
+		$this->mensaje = $mensaje ?? $titulo;
         $this->urlDestino = $urlDestino ?? url('/dashboard');
         $this->urlPdf = $urlPdf;
     }
