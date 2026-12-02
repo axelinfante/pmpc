@@ -2540,6 +2540,7 @@ try {
                 $yaExisten = DB::table('products')
                     ->where('nro_interno', $nro_interno)
                     ->whereIn('item_id', $idsArray)
+					->whereNull('deleted_at')
                     ->exists();
 
                 if ($yaExisten) {
