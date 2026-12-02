@@ -167,7 +167,62 @@
 <ul class="notification-area float-right">
     @auth
         @if(Auth::user()->user_type != 'admin')
-            <li class="dropdown">
+			
+		<li class="dropdown">
+    <i class="ti-bell dropdown-toggle" data-toggle="dropdown" style="cursor: pointer; padding: 6px;">
+        <span>{{ Auth::user()->unreadNotifications->count() }}</span>
+    </i>
+    <div class="dropdown-menu dropdown-menu-right bell-notify-box notify-box" 
+         style="width: 92vw; max-width: 360px; padding: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.18); right: -10px; left: auto;">
+        
+        <span class="notify-title" style="display: block; padding: 12px 15px; font-weight: bold; font-size: 13px;">
+            {{ _lang('You have').' '.Auth::user()->unreadNotifications->count().' '._lang('new notifications') }}
+        </span>
+        
+        <div class="nofity-list" style="height: auto !important; max-height: 65vh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #ffffff;">
+            @foreach (Auth::user()->notifications->take(15) as $notification)
+                @php
+                    $foto = $notification->user->profile_picture ?? null;
+                    $noLeida = $notification->read_at == null;
+                @endphp
+                {{-- Sin onclick en el contenedor: tocar el texto no redirige a ningún lado --}}
+                <div class="notify-item d-flex align-items-start py-3 px-3" 
+                     style="cursor: default; border-bottom: 1px solid #e2e8f0 !important; background-color: {{ $noLeida ? '#eff6ff' : '#ffffff' }};">
+                    
+                    {{-- Ícono azul compacto --}}
+                    <div class="mr-2 mr-sm-3 mt-1 flex-shrink-0" style="width: 30px; height: 30px;">
+                        @if(!empty($foto))
+                            <img src="{{ asset('public/uploads/profile/'.$foto) }}" 
+                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                                 style="width: 30px; height: 30px; object-fit: cover; border-radius: 50%;">
+                        @endif
+                        <div style="display: {{ empty($foto) ? 'flex' : 'none' }}; width: 30px; height: 30px; border-radius: 50%; background: #3b82f6; align-items: center; justify-content: center;">
+                            <i class="ti-bell" style="color: #ffffff !important; font-size: 13px !important; line-height: 1 !important; margin: 0 !important;"></i>
+                        </div>
+                    </div>
+
+                    {{-- Texto oscuro en negrita + botones exclusivos para Modal y PDF --}}
+                    <div class="notify-text flex-grow-1" style="line-height: 1.35; min-width: 0;">
+                        <p class="mb-1 font-weight-bold" style="font-size: 13px; color: #0f172a !important; word-break: break-word;">
+                            {{ $notification->user->name ?? 'Sistema' }} {{ $notification->data['title'] ?? '' }}
+                        </p>
+                        <div class="mb-1 font-weight-bold" style="font-size: 12px; color: #334155 !important; word-break: break-word;">
+                            {!! $notification->data['content'] ?? '' !!}
+                        </div>
+                        <small class="d-block mt-1 font-weight-bold" style="font-size: 11px; color: #64748b !important;">
+                            <i class="ti-time"></i> {{ $notification->created_at->diffForHumans() }}
+                        </small>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+</li>
+
+
+
+			
+            <!--<li class="dropdown">
                 <i class="ti-bell dropdown-toggle" data-toggle="dropdown">
                     <span>{{ Auth::user()->unreadNotifications->count() }}</span>
                 </i>
@@ -181,14 +236,14 @@
                                 </div>
                                 <div class="notify-text">
                                     <p><b>{{ $notification->user->name ?? 'Usuario' }}</b> {{ $notification->data['title'] ?? '' }}</p>
-                                    <span>{{ $notification->data['content'] ?? '' }}</span><br>
+                                    <span>{!! $notification->data['content'] ?? '' !!}</span><br>
                                     <span>{{ $notification->created_at->diffForHumans() }}</span>
                                 </div>
                             </a>
                         @endforeach
                     </div>
                 </div>
-            </li>
+            </li>-->
         @endif
 
         <li>
