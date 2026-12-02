@@ -5,9 +5,10 @@ namespace App\Http\Controllers;
 use App\Historial_ordenes_desarme;
 use App\Invoice;
 use App\Lugar_entregas;
-use App\Mail\AlertNotificationMail;
-use App\Mail\OrdenDesarmeNotificacion;
-use App\Notifications\OrdenUpdated;
+//use App\Mail\AlertNotificationMail;
+//use App\Mail\OrdenDesarmeNotificacion;
+//use App\Notifications\OrdenUpdated;
+use App\Notifications\NotificacionGeneral;
 use App\Orden_desarme;
 use App\Quotation;
 use App\Role;
@@ -503,7 +504,57 @@ public function update(Request $request, $id)
                 $stock->fecha_desarme_a_stock = now();
                 $stock->save();
             }
+				//mensaje de desarme
+		//$usuario = User::find($orden_desarme->venta->user_id);
+		$usuario = User::find(2);
+		if ($usuario) {
+			$tabla = '<table class="table table-striped"><thead><tr>'
+            . '<th>ID</th>'
+            . '<th>Nro Interno</th>'
+            . '<th>Ítem</th>'
+            . '<th>Fecha Desarme</th>'
+            . '<th>Puesto Final</th>'
+            . '</tr></thead><tbody>';
+			
+			
+			$nroCotizacion      = $orden_desarme?->venta?->invoice_number;
+			$cotizacion_mostrar = !empty($nroCotizacion) ? " / Cotización #{$nroCotizacion}" : '';
+			
+			$tabla .= '<tr>'
+                . '<td>' . ($orden_desarme->product_id ?? '') . '</td>'
+                . '<td>' .  $orden_desarme?->interno . '</td>'
+                . '<td>' . ($orden_desarme->item->item_name ?? '') . '</td>'
+                . '<td>' . '<small>' . \Carbon\Carbon::parse($orden_desarme->fecha_desarme_a_stock)->format('d/m/Y') . '</small>' . '</td>'
+				. '<td>' . ($orden_desarme->puesto_final ?? '') . '</td>'
+                . '</tr>';
+
+			$tabla .= '</tbody></table>';
+			$htmlPieza = $tabla;
+
+			$titulo     = _lang('Pieza Desarmada');
+			$mensaje    = _lang('Orden') . ' #' . $orden_desarme->id . $cotizacion_mostrar  .' - Piezas desarmadas.'; 
+			$urlDestino = null; // Evita que recargue la página al tocar el modal
+			
+			$listaPiezas = "$mensaje\n Id : " . ($orden_desarme->product_id ?? '') . "\n";
+			$listaPiezas .= "Pieza : " . ($orden_desarme->item->item_name ?? '') . "\n";
+			$listaPiezas .= "Fecha Desarme : " . \Carbon\Carbon::parse($orden_desarme->fecha_desarme_a_stock)->format('d/m/Y') . "\n";
+			$listaPiezas .= "Puesto Final : " . ($orden_desarme->puesto_final ?? '');
+
+			
+			$textoWhatsApp  = $titulo;
+			$textoWhatsApp .= $mensaje . "\n";
+			$textoWhatsApp .= "*Detalle:*" . ($listaPiezas ?: "\n• Ver en el sistema");
+			
+			NotificacionGeneral::enviar($usuario,$titulo,$mensaje, $textoWhatsApp,$urlDestino,$htmlPieza);
+
+		// Notification::send(User::find($orden_desarme->venta->user_id), new OrdenUpdated($orden_desarme));
+		}
+			
+			
+			
         }
+	
+		
     });
 
     return response()->json([
@@ -2039,6 +2090,5 @@ return '<div class="text-center">' . $ordenDesarmeBtn . '</div>';
         return view('backend.accounting.desarme.modal.confirmar-entrega-max', $data);
 	  }
     }
-	
-	
+		
 }

@@ -249,7 +249,9 @@ $ordenes = OrdenDespacho::select('ordenes_despacho.*')
                 return $orden->cotizacion->vendedor->name ?? '';
             })
             ->addColumn('estado_cotizacion', function ($orden) {
-                return $orden->cotizacion->status ?? '';
+                $status = $orden?->cotizacion?->status;
+				return ($status !== null && $status !== '') ? _lang($status) : '';
+				//return $orden->cotizacion->status ?? '';
             })
             ->addColumn('fecha_desarme', function ($orden) {
 				if (!isset($orden->created_at)) {
