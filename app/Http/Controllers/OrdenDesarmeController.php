@@ -505,8 +505,8 @@ public function update(Request $request, $id)
                 $stock->save();
             }
 				//mensaje de desarme
-		//$usuario = User::find($orden_desarme->venta->user_id);
-		$usuario = User::find(2);
+		$usuario = User::find($orden_desarme->venta->user_id);
+		//$usuario = User::find(2);
 		if ($usuario) {
 			$tabla = '<table class="table table-striped"><thead><tr>'
             . '<th>ID</th>'
