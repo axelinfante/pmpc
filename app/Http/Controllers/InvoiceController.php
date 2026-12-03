@@ -7019,6 +7019,346 @@ private function procesarItemsFactura($invoice): array
         'invoice_items.ordenDespacho',
         'invoice_items.product.item',
         'invoice_items.product.img',
+        'invoice_items.product.deposito',
+        'invoice_items.product.marcaModelo.marca',
+        'invoice_items.product.marcaModelo.modelo',
+    ]);
+
+    $items     = $invoice->invoice_items->filter()->sortBy('product.nro_interno');
+    $esAnulada = strtolower($invoice->status ?? '') === 'canceled';
+
+    // Helpers internos
+    $getAlias = fn ($product) => nroInternoAlias(
+        $product->company_id ?? null,
+        $product->tipo_vehiculo ?? null,
+        $product->nro_interno ?? null
+    ) ?: 'Sin Nro Interno';
+
+    $esEliminado = fn ($product) => is_null($product) || filled($product->deleted_at);
+
+    /* // Helper para generar el enlace de fotos usando ajax-modal y ProductController@show
+    $getBotonFotos = function ($product, $eliminado) {
+        if ($eliminado || empty($product?->id) || $product->img->isEmpty()) {
+            return '';
+        }
+
+        $totalFotos = $product->img->count();
+        $url        = action('ProductController@show', $product->id);
+
+        return '<a href="' . $url . '" class="btn btn-xs btn-outline-primary ajax-modal ml-1" '
+            . 'data-title="Fotos de la Pieza">'
+            . '<i class="fas fa-camera"></i> Fotos (' . $totalFotos . ')'
+            . '</a>';
+    }; */
+	
+	    // Helper para generar el enlace de fotos compacto usando ajax-modal y ProductController@show
+    $getBotonFotos = function ($product, $eliminado) {
+        if ($eliminado || empty($product?->id) || $product->img->isEmpty()) {
+            return '';
+        }
+
+        $totalFotos = $product->img->count();
+        $url        = action('ProductController@show', $product->id);
+
+        return '<a href="' . $url . '" class="btn btn-outline-primary ajax-modal ml-1" '
+            . 'style="padding: 1px 6px; font-size: 11px; line-height: 1.2; border-radius: 3px;" '
+            . 'data-title="Fotos de la Pieza">'
+            . '<i class="fas fa-camera fa-xs"></i> Fotos (' . $totalFotos . ')'
+            . '</a>';
+    };
+
+
+    // 1. Construcción de HTML de Piezas
+    $htmlPieza = '';
+	    if ($items->count() === 1) {
+        $item      = $items->first();
+        $product   = $item->product;
+        $orden     = $item->ordenDespacho;
+        $eliminado = $esEliminado($product);
+
+        $alias          = $getAlias($product);
+        $productoId     = $eliminado ? '' : ($product?->id ?? '');
+        $itemNombre     = $product->item->item_name ?? '';
+        $nombreDeposito = $product->deposito?->nombre ?? '';
+
+        // 1. Línea superior: ID + Código unido (sin partirse en el guion) + Nombre de la pieza
+        $codigoUnido = trim("{$productoId} <span class=\"text-nowrap\">{$alias}</span>");
+        $lineaTitulo = "{$codigoUnido} - {$itemNombre}";
+
+        // 2. Línea inferior compacta: Depósito + Estatus + Fotos
+        $detalles = [];
+
+        if (!$eliminado && filled($nombreDeposito)) {
+            $detalles[] = '<span style="color: #212529;"><i class="fas fa-warehouse fa-xs text-muted"></i> ' . e($nombreDeposito) . '</span>';
+        }
+
+        $tieneOrdenPendiente = $orden && !$eliminado && empty($orden->f_entrega) && $orden->estatus !== 'despachado';
+
+        if ($eliminado) {
+            $detalles[] = '<span class="text-warning font-weight-bold">No se desarmó</span>';
+        } elseif ($esAnulada && !$tieneOrdenPendiente) {
+            $detalles[] = '<span class="text-danger font-weight-bold">Anulado</span>';
+        } elseif ($orden && (!$esAnulada || $tieneOrdenPendiente)) {
+            $fechaEntrega = filled($orden->f_entrega)
+                ? ' (' . \Carbon\Carbon::parse($orden->f_entrega)->format('d/m/Y') . ')'
+                : '';
+            $estatusOrden = ucfirst($orden->estatus ?? 'Con orden');
+            $detalles[]   = '<span class="text-info font-weight-bold">' . $estatusOrden . $fechaEntrega . '</span>';
+        }
+
+        // Enlace compacto de fotos (solo ícono + cantidad para no ocupar espacio)
+        if (!$eliminado && filled($product?->id) && $product->img->isNotEmpty()) {
+            $urlFotos   = action('ProductController@show', $product->id);
+            $detalles[] = '<a href="' . $urlFotos . '" class="ajax-modal text-primary font-weight-bold" data-title="Fotos de la Pieza" title="Ver fotos">'
+                        . '<i class="fas fa-camera"></i> ' . $product->img->count()
+                        . '</a>';
+        }
+
+        $lineaMeta = !empty($detalles)
+            ? '<div style="font-size: 11px; line-height: 1.2; margin-top: 2px;">' . implode(' · ', $detalles) . '</div>'
+            : '';
+
+        $htmlPieza = $lineaTitulo . $lineaMeta;
+    }
+
+    if ($items->count() === 1) {
+        $item      = $items->first();
+        $product   = $item->product;
+        $orden     = $item->ordenDespacho;
+        $eliminado = $esEliminado($product);
+
+        $alias          = $getAlias($product);
+        $productoId     = $eliminado ? '' : ($product?->id ?? '');
+        $itemNombre     = $product->item->item_name ?? '';
+        $btnFotos       = $getBotonFotos($product, $eliminado);
+        $nombreDeposito = $product->deposito?->nombre ?? '';
+
+        // Mostrar depósito solo si el producto está activo y tiene valor
+        $depositoTxt = (!$eliminado && filled($nombreDeposito))
+            ? " <small class=\"text-muted\">[Dep: " . e($nombreDeposito) . "]</small>"
+            : '';
+
+        // Si el producto está activo pero la factura está anulada y NO tiene orden pendiente, mostrar Anulado
+        $tieneOrdenPendiente = $orden && !$eliminado && empty($orden->f_entrega) && $orden->estatus !== 'despachado';
+
+        $estatusTxt = '';
+        if ($eliminado) {
+            $estatusTxt = ' <span class="badge badge-warning">No se desarmó</span>';
+        } elseif ($esAnulada && !$tieneOrdenPendiente) {
+            $estatusTxt = ' <span class="badge badge-danger">Anulado</span>';
+        }
+
+        // Mostrar despacho si la pieza está activa (y no está anulada sin pendiente)
+        $despachoTxt = '';
+        if ($orden && !$eliminado && (!$esAnulada || $tieneOrdenPendiente)) {
+            $fechaEntrega = filled($orden->f_entrega)
+                ? ' (' . \Carbon\Carbon::parse($orden->f_entrega)->format('d/m/Y') . ')'
+                : '';
+            $estatusOrden = ucfirst($orden->estatus ?? 'Con orden');
+            $despachoTxt  = " <span class=\"badge badge-info\">{$estatusOrden}{$fechaEntrega}</span>";
+        }
+
+        $htmlPieza = trim("{$productoId} {$alias} - {$itemNombre}{$depositoTxt}{$estatusTxt}{$despachoTxt} {$btnFotos}");
+
+    } elseif ($items->isNotEmpty()) {
+        $filas = '';
+        foreach ($items as $item) {
+            $product        = $item->product;
+            $orden          = $item->ordenDespacho;
+            $eliminado      = $esEliminado($product);
+            $btnFotos       = $getBotonFotos($product, $eliminado) ?: '<span class="text-muted">-</span>';
+            $nombreDeposito = $product->deposito?->nombre ?? '';
+
+            $depositoCell = (!$eliminado && filled($nombreDeposito))
+                ? e($nombreDeposito)
+                : '<span class="text-muted">-</span>';
+
+            $tieneOrdenPendiente = $orden && !$eliminado && empty($orden->f_entrega) && $orden->estatus !== 'despachado';
+
+            if ($eliminado) {
+                $estatusBadge = '<span class="badge badge-warning">No se desarmó</span>';
+            } elseif ($esAnulada && !$tieneOrdenPendiente) {
+                $estatusBadge = '<span class="badge badge-danger">Anulado</span>';
+            } else {
+                $estatusBadge = '<span class="badge badge-success">Activo</span>';
+            }
+
+            if ($orden && !$eliminado && (!$esAnulada || $tieneOrdenPendiente)) {
+                $fechaEntrega = filled($orden->f_entrega)
+                    ? '<br><small class="text-muted">' . \Carbon\Carbon::parse($orden->f_entrega)->format('d/m/Y') . '</small>'
+                    : '';
+                $estatusOrden = ucfirst($orden->estatus ?? 'Con orden');
+                $despachoCell = '<span class="badge badge-info">' . $estatusOrden . '</span>' . $fechaEntrega;
+            } else {
+                $despachoCell = '<span class="text-muted">-</span>';
+            }
+
+            $filas .= '<tr>'
+                . '<td>' . ($eliminado ? '' : ($product?->id ?? '')) . '</td>'
+                . '<td>' . $getAlias($product) . '</td>'
+                . '<td>' . ($product->item->item_name ?? '') . '</td>'
+                . '<td>' . $depositoCell . '</td>'
+                . '<td>' . $estatusBadge . '</td>'
+                . '<td>' . $despachoCell . '</td>'
+                . '<td class="text-center">' . $btnFotos . '</td>'
+                . '</tr>';
+        }
+
+        $htmlPieza = '<table class="table table-striped"><thead><tr>'
+            . '<th>ID</th><th>Nro Interno</th><th>Ítem</th><th>Depósito</th><th>Estatus</th><th>Despacho / Entrega</th><th>Fotos</th>'
+            . '</tr></thead><tbody>' . $filas . '</tbody></table>';
+    }
+
+    // 2. Construcción de HTML Agrupado por Nro Interno y Marca/Modelo
+    $gruposPorVehiculo = $items->groupBy('product.nro_interno')->sortKeys();
+    $htmlNroInterno    = '';
+    $htmlMarcaModelo   = '';
+
+    if ($gruposPorVehiculo->count() === 1) {
+        $grupoItems      = $gruposPorVehiculo->first();
+        $car             = $grupoItems->first()->product;
+        $todosEliminados = $grupoItems->every(fn ($item) => $esEliminado($item->product));
+        $estatusTxt      = $todosEliminados ? ' <span class="badge badge-warning">No se desarmó</span>' : '';
+
+        $htmlNroInterno = $getAlias($car) . $estatusTxt;
+
+        $marca  = $car->marcaModelo->marca->marca ?? '';
+        $modelo = $car->marcaModelo->modelo->modelo ?? '';
+        $htmlMarcaModelo = (trim("{$marca} {$modelo}") ?: 'Sin Marca/Modelo') . $estatusTxt;
+
+    } elseif ($gruposPorVehiculo->isNotEmpty()) {
+        $filasNro   = '';
+        $filasMarca = '';
+
+        foreach ($gruposPorVehiculo as $grupoItems) {
+            $car             = $grupoItems->first()->product;
+            $alias           = $getAlias($car);
+            $todosEliminados = $grupoItems->every(fn ($item) => $esEliminado($item->product));
+
+            $marca  = $car->marcaModelo->marca->marca ?? '';
+            $modelo = $car->marcaModelo->modelo->modelo ?? '';
+            $marcaModeloTxt = trim("{$marca} {$modelo}") ?: 'Sin Marca/Modelo';
+
+            $estatusBadge = $todosEliminados
+                ? '<span class="badge badge-warning">No se desarmó</span>'
+                : '<span class="badge badge-success">Activo</span>';
+
+            $filasNro   .= "<tr><td>{$alias}</td><td>{$estatusBadge}</td></tr>";
+            $filasMarca .= "<tr><td>{$alias}</td><td>{$marcaModeloTxt}</td><td>{$estatusBadge}</td></tr>";
+        }
+
+        $htmlNroInterno = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Estatus</th></tr></thead><tbody>'
+            . $filasNro . '</tbody></table>';
+
+        $htmlMarcaModelo = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Marca / Modelo</th><th>Estatus</th></tr></thead><tbody>'
+            . $filasMarca . '</tbody></table>';
+    }
+
+    // 3. Clasificar en 3 grupos: entregados, faltantes y eliminados
+    $grupos = $items->groupBy(function ($item) use ($esEliminado, $esAnulada) {
+        if ($esEliminado($item->product)) {
+            return 'eliminados';
+        }
+
+        if ($item->ordenDespacho !== null && (filled($item->ordenDespacho->f_entrega) || $item->ordenDespacho->estatus === 'despachado')) {
+            return 'entregados';
+        }
+
+        // Si la factura está anulada y el producto activo NO tiene orden de despacho pendiente, va a eliminados/anulados
+        if ($esAnulada && is_null($item->ordenDespacho)) {
+            return 'eliminados';
+        }
+
+        return 'faltantes';
+    });
+
+    $itemsEntregados = $grupos->get('entregados', collect());
+    $itemsFaltantes  = $grupos->get('faltantes', collect());
+    $itemsEliminados = $grupos->get('eliminados', collect());
+
+    $totalItems      = $items->count();
+    $totalEntregados = $itemsEntregados->count();
+    $totalFaltantes  = $itemsFaltantes->count();
+    $totalEliminados = $itemsEliminados->count();
+    $totalActivos    = $totalItems - $totalEliminados;
+
+    // Contar cuántas piezas activas tienen al menos 1 foto
+    $totalConFotos = $items->filter(fn ($item) => !$esEliminado($item->product)
+        && filled($item->product?->id)
+        && $item->product->img->isNotEmpty()
+    )->count();
+
+            // 4. Generar resumen compacto en la línea de abajo en color oscuro
+    $resumenPartes = [];
+    if ($totalEntregados > 0) {
+        $resumenPartes[] = "{$totalEntregados} ent.";
+    }
+    if ($totalFaltantes > 0) {
+        $resumenPartes[] = "{$totalFaltantes} pend.";
+    }
+    if ($totalEliminados > 0) {
+        $resumenPartes[] = $esAnulada ? "{$totalEliminados} anul." : "{$totalEliminados} s/desarmar";
+    }
+
+    $textoResumen = implode(' / ', $resumenPartes);
+    if ($totalConFotos > 0) {
+        $extraFotos   = '<span style="color: #212529;" title="' . $totalConFotos . ' con fotos"><i class="fas fa-camera"></i> ' . $totalConFotos . '</span>';
+        $textoResumen = $textoResumen !== '' ? "{$textoResumen} · {$extraFotos}" : $extraFotos;
+    }
+
+    $htmlResumenPieza = $textoResumen !== ''
+        ? '<div class="text-nowrap" style="font-size: 11px; color: #212529; line-height: 1.1; margin-top: 2px;">' . $textoResumen . '</div>'
+        : '';
+
+
+		    // 5. Generar texto discreto y compacto en la columna de entrega sin distorsionar el ancho
+    $estiloDiscreto = 'style="font-size: 12px; color: #212529;"';
+
+    if ($totalItems === 0) {
+        $htmlEntrega = '<span ' . $estiloDiscreto . '>Sin ítems</span>';
+    } elseif ($totalFaltantes > 0) {
+        $htmlEntrega = $totalEntregados === 0
+            ? '<span ' . $estiloDiscreto . '>Pendiente (' . $totalFaltantes . ')</span>'
+            : '<span ' . $estiloDiscreto . '>Parcial (' . $totalEntregados . '/' . $totalActivos . ')</span>';
+    } elseif ($esAnulada) {
+        $htmlEntrega = '<span ' . $estiloDiscreto . '>Anulado</span>';
+    } elseif ($totalActivos === 0) {
+        $htmlEntrega = '<span ' . $estiloDiscreto . '>No se desarmó (' . $totalEliminados . ')</span>';
+    } else {
+        $htmlEntrega = '<span ' . $estiloDiscreto . '>Entregado (' . $totalEntregados . '/' . $totalActivos . ')</span>';
+    }
+
+
+		return $cache[$invoice->id] = [
+		'es_unico_pieza'     => $totalItems === 1,
+		'es_unico_agrupado'  => $gruposPorVehiculo->count() === 1,
+		'anulado'            => $esAnulada,
+		'entregado'          => !$esAnulada && $totalItems > 0 && $totalFaltantes === 0,
+		'total_entregados'   => $totalEntregados,
+		'total_faltantes'    => $totalFaltantes,
+		'total_eliminados'   => $totalEliminados,
+		'total_con_fotos'    => $totalConFotos,
+		'entrega_html'       => $htmlEntrega,
+		'pieza_html'         => $htmlPieza,
+		'resumen_pieza_html' => $htmlResumenPieza,
+		'nro_html'           => $htmlNroInterno,
+		'marca_modelo_html'  => $htmlMarcaModelo,
+		];
+		}
+
+private function procesarItemsFactura_xx($invoice): array
+{
+    static $cache = [];
+
+    if (isset($cache[$invoice->id])) {
+        return $cache[$invoice->id];
+    }
+
+    // Cargar relaciones faltantes para evitar consultas N+1
+    $invoice->loadMissing([
+        'invoice_items.ordenDespacho',
+        'invoice_items.product.item',
+        'invoice_items.product.img',
 		'invoice_items.product.deposito', 
         'invoice_items.product.marcaModelo.marca',
         'invoice_items.product.marcaModelo.modelo',
