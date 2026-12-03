@@ -15,13 +15,11 @@
 
 		</table>
 
-		<div id="galeria">
+		<!--<div id="galeria">
 			<h3 class="my-3">Fotos <a href="{{ route('pro_imag_zip',$product->id) }}" class="btn btn-info btn-xs mb-4"><i class="ti-zip"></i> Descargar Imagenes</a></h3>
 			@forelse($product->img as $img)
 				<div class="row">
 						<div class="col" style="margin-top: 0.50rem !important;">
-						<!--<img src="{{asset('public/uploads/products/'.$img->img)}}" alt="">-->
-						<!--<img class="card-img-top img-fluid" src="{{ buscarImagen('uploads/products/' . $img->img) }}" alt="">-->
 						@php
 										echo img_lazy('uploads/products/' . $img->img,$img->id);
 						@endphp
@@ -30,7 +28,28 @@
 				@empty
 				<div class="alert alert-danger">Sin imagenes</div>
 			@endforelse
-		</div>
+		</div>-->
+	
+			@if($product->img->isNotEmpty())
+			<div id="galeria">
+				<h3 class="my-3">
+					Fotos 
+					<a href="{{ route('pro_imag_zip', $product->id) }}" class="btn btn-info btn-xs mb-4">
+						<i class="ti-zip"></i> Descargar Imagenes
+					</a>
+				</h3>
+
+				@foreach($product->img as $img)
+					<div class="row">
+						<div class="col" style="margin-top: 0.50rem !important;">
+							{!! img_lazy('uploads/products/' . $img->img, $img->id) !!}
+						</div>
+					</div>
+				@endforeach
+			</div>
+		@endif
+
+	
 	</div>
 </div>				
 

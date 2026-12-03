@@ -1737,7 +1737,6 @@ public function store(Request $request)
      */
     public function destroy($id, Request $request)
     {
-//		dd("11");
 		$resultado=$this->nota_debito($id, $request);
 		return redirect('invoices')->with('success', _lang('Invoice deleted sucessfully'));
     }
@@ -4664,8 +4663,8 @@ return Datatables::eloquent($comisiones)
             return is_null($exception) ? true : false;
         }
     }
-
-    public function comisiones_anulados(Request $request)
+	
+	 public function comisiones_anulados(Request $request)
     {
 		$id = $request->input('idProd');
 		$anular_cotizacion = $request->input('anular_cotizacion');
@@ -4683,16 +4682,10 @@ return Datatables::eloquent($comisiones)
 				return redirect()->back()->with('error', 'Ya se encuentra anulada'); 
 			}
 			
-		//$string_productos = $invoice->invoice_items->implode('product_id', ', ');	
-		//DB::rollBack();
-		//dd($string_productos);	
-			
 		if ($invoice) {
 			
-			//if ($estatus=="Item inventario" or $estatus=="Item Descompuesto") 
 			if ($estatus=="pendiente") 
 			{
-				//dd("item inventario");
 						$salesReturn = new SalesReturn();
 						$salesReturn->return_date = date('Y-m-d');;
 						$salesReturn->customer_id = $invoice->client_id;
@@ -4726,19 +4719,14 @@ return Datatables::eloquent($comisiones)
 									$salesReturnItem->save();
 									$estatus_item='procesada';
 									//aumenta stock
-								
-									if ($estatus=="Item inventario"){
-										Product::where('id', $p_item->product_id)->update(['stock' => 1]);
-									}else{
-										Product::where('id', $p_item->product_id)->update(['stock' => 0]);
-										$estatus_item='pendiente';
-									}	
-									//---
+
+									 Product::where('id', $p_item->product_id)->update(['stock' => 0]);
 									
-									 if (is_null($p_item->product->fecha_desarme_a_stock))
+									 if (blank($p_item?->product?->fecha_desarme_a_stock)) 
 									 {
 										Product::where('id', $p_item->product_id)->delete();
 									 }else{
+										Product::where('id', $p_item->product_id)->update(['stock' => 1]); 
 										$productReturn = new ProductReturn();
 										$productReturn->return_date = $salesReturn->return_date;
 										$productReturn->invoice_id = $salesReturn->invoice_id;
@@ -4754,7 +4742,6 @@ return Datatables::eloquent($comisiones)
 										Orden_desarme::where('id_venta', $invoice->id)->where('product_id', $p_item->product_id)
 										->update(['estado' => 'anulada','procesar' => 0,'updated_at' => now()]);
 									 	
-									//----
 									
 									DB::insert("INSERT INTO anulados_comisions(invoiceitem_id,invoice_id,item_id,description,quantity,unit_cost,discount,tax_method,tax_id,tax_amount,sub_total,company_id,idCar,product_id,observaciones,estatus,monto_anulado) SELECT id,invoice_id,item_id,description,quantity,unit_cost,discount,tax_method,tax_id,tax_amount,sub_total,company_id,idCar,product_id,'{$observacion}','{$estatus}',sub_total FROM invoice_items where id={$p_item->id}");
 									
@@ -4771,11 +4758,6 @@ return Datatables::eloquent($comisiones)
 						// se calcula comisiones
 						
 						$comision = Comision::where('id_venta', $invoice->id)->where('id_vendedor', $invoice->user_id)->first();
-						//$porcentaje = $comision?->porcentaje ?? 0;
-						//$total_comision = (($grand_total - $grand_total_dev) * $porcentaje) / 100;
-						//$total_comision=((($grand_total-$grand_total_dev) * $comision->porcentaje)/100);
-						//$comision->monto=$total_comision;
-						//$comision->save();
 						
 												
 					if ($comision) {
@@ -4811,6 +4793,8 @@ return Datatables::eloquent($comisiones)
       return false;
     }
 
+    
+
 /*$inserts = [];
 $bids = [insert your random query here]
 foreach($bids as $bid) {
@@ -4821,400 +4805,7 @@ foreach($bids as $bid) {
 }
 DB::table('saved_estimations')->insert($inserts);*/
 
-    public function get_table_data_old(Request $request)
-    {
-
-        $currency = currency();
-        //$company_id = company_id();
-		$company_id = empty(session('cia')) ? company_id_arr() : company_id_arr();
-
-        //pendienteFacturar
-        $aFacturar = $request->get('facturar', false);
-
-
-
-
-        $projects = DB::table('projects')
-            ->select('id', 'name as contact_name', DB::raw('"projects" as type'))
-			->whereIn('company_id', $company_id);
-        //  ->where('company_id', $company_id);
-			
-
-        $all_contacts = DB::table('contacts')
-            ->select('id', 'contact_name', DB::raw('"contacts" as type'))
-			->whereIn('company_id', $company_id)
-            //->where('company_id', $company_id)
-            ->union($projects);
-			
- //->select(DB::raw('SUM(column1 + column2) as total_sum'))			
-
-        $invoices = Invoice::joinSub($all_contacts, 'all_contacts', function ($join) {
-            $join->on('invoices.related_id', '=', 'all_contacts.id')
-                ->on('invoices.related_to', '=', 'all_contacts.type');
-        })
-            ->select("invoices.*", "all_contacts.contact_name", "all_contacts.id as contact_id")
-			->whereIn('company_id', $company_id)
-            // ->where('invoices.company_id', $company_id)
-            ->orderBy('invoices.id', 'desc');
-        if (strTolower(auth()->user()->role->name) == 'vendedor') {
-            $invoices->where('invoices.user_id', auth()->id());
-        }
-        if ($aFacturar) {
-            $invoices->where('invoices.facturar', 1)->where('invoices.facturado', null);
-        }
-
-        $invoices->when($request, function ($query) use ($request) {
-            if ($request->has('invoice_number')) {
-                $query->where('invoice_number', 'like', "%{$request->get('invoice_number')}%");
-            }
-
-            if ($request->has('vendedor')) {
-                $query->where('user_id', $request->get('vendedor'));
-            }
-
-            if ($request->has('revendedor')) {
-                $query->where('revendedor', $request->get('revendedor'));
-            }
-
-            if ($request->has('company_id')) {
-                $query->where('company_id', $request->get('company_id'));
-            }
-
-            if ($request->has('status')) {
-                $query->whereIn('status', json_decode($request->get('status')));
-            }
-
-            if ($request->has('date_range')) {
-                $date_range = explode(" - ", $request->get('date_range'));
-                //dd($date_range );
-                //$query->whereBetween('invoice_date', [$date_range[0], $date_range[1]]);
-                $query->whereRaw("DATE(invoice_date) BETWEEN STR_TO_DATE(?, '%d-%m-%Y') AND STR_TO_DATE(?, '%d-%m-%Y')", [$date_range[0], $date_range[1]]);
-            }
-        });
-
-
-
-        return Datatables::eloquent($invoices)
-            /*->filter(function ($query) use ($request) {
-                if ($request->has('invoice_number')) {
-                    $query->where('invoice_number', 'like', "%{$request->get('invoice_number')}%");
-                }
-
-                if ($request->has('vendedor')) {
-                    $query->where('user_id', $request->get('vendedor'));
-                }
-
-                if ($request->has('revendedor')) {
-                    $query->where('revendedor', $request->get('revendedor'));
-                }
-
-                if ($request->has('company_id')) {
-                    $query->where('company_id', $request->get('company_id'));
-                }
-
-                if ($request->has('status')) {
-                    $query->whereIn('status', json_decode($request->get('status')));
-                }
-
-                if ($request->has('date_range')) {
-                    $date_range = explode(" - ", $request->get('date_range'));
-                    //dd($date_range );
-                    //$query->whereBetween('invoice_date', [$date_range[0], $date_range[1]]);
-                    $query->whereRaw("DATE(invoice_date) BETWEEN STR_TO_DATE(?, '%d-%m-%Y') AND STR_TO_DATE(?, '%d-%m-%Y')", [$date_range[0], $date_range[1]]);
-                }
-            })*/
-            ->addColumn('checkbox', function ($invoice) {
-                //dd($comision);
-                $d = 'disabled';
-                // dd(!isset($invoice->comision->isPaid));
-                if (!isset($invoice->comision->isPaid)) {
-                    $d = '';
-                }
-                if (auth()->user()->role->name == 'Gerencial' || auth()->user()->role->name == null) {
-                    return "<input $d class='form-check' name='paidComi[]' type='checkbox' value='" . $invoice->id . "' >";
-                }
-                return "x";
-            })
-            ->addColumn('invoice_number', function ($invoice) {
-                //dd($comision);
-                $in = 'VEN-';
-                if ($invoice->company_id == 1) {
-                    $in .= 'PM-';
-                } else if ($invoice->company_id == 2) {
-                    $in .= 'PC-';
-                }
-                return '<a href="' . action('InvoiceController@show', $invoice->id) . '">' . $in . $invoice->invoice_number . '</a>';
-            })
-            ->addColumn('contact_name', function ($invoice) {
-                if ($invoice->related_to == 'contacts') {
-                    return '<a href="' . action('ContactController@show', $invoice->related_id) . '">' . $invoice->contact_name . ' <span class="text-muted small">(' . _lang('Customer') . ')</span></a>';
-                }
-                return '<a href="' . action('ProjectController@show', $invoice->related_id) . '">' . $invoice->contact_name . ' <span class="text-muted small">(' . _lang('Project') . ')</span></a>';
-            })
-
-
-            ->addColumn('producto', function ($invoice) {
-                $invoice_item = InvoiceItem::where('invoice_id', $invoice->id)->get();
-                if (!empty($invoice_item)):
-                    $html = '';
-                    foreach ($invoice_item as $item):
-						$mostrar="";
-						
-						if ($item->product_id > 0){
-							$mostrar= $item->product->item->item_name;
-						}else{
-							$mostrar= $item->item->item_name;
-						}	
-							
-                        $html .= $mostrar . (($html != "") ? ',' : '') . '<br>';
-                    endforeach;
-
-                endif;
-
-                return $html;
-            })
-            ->addColumn('idproducto', function ($invoice) {
-                $invoice_item = InvoiceItem::where('invoice_id', $invoice->id)->get();
-                //dd($invoice_item);
-                if (!empty($invoice_item)):
-                    $html = '';
-                    foreach ($invoice_item as $item):
-                        $in = ($item->company_id == 1) ? 'PM-' : 'PC-';
-                        $html .= $in . $item->product_id . (($html != "") ? ',' : '') . '<br>';
-                    endforeach;
-                endif;
-                return $html;
-            })
-            ->filterColumn('idproducto', function ($query, $keyword) {
-                $query->whereHas('invoice_items', function ($q) use ($keyword) {
-                    $q->where('product_id', 'like', "%{$keyword}%");
-                });
-            })
-            ->addColumn('nro_interno', function ($invoice) {
-                $invoice_item = InvoiceItem::where('invoice_id', $invoice->id)->get();
-
-                //dd($invoice_item);
-                if (!empty($invoice_item)):
-                    $html = '';
-                    $ingresado = array();
-                    foreach ($invoice_item as $item):
-                        if (!in_array($item->product->nro_interno, $ingresado)) {
-                            array_push($ingresado, $item->product->nro_interno);
-                            $html .= nroInternoAlias($item->product->company_id, $item->product->tipo_vehiculo, $item->product->nro_interno) . '<br>';
-                        }
-                    endforeach;
-
-                endif;
-
-                return $html;
-            })->filterColumn('nro_interno', function ($query, $keyword) {
-                $query->orwhereHas('invoice_items', function ($str) use ($keyword) {
-                    $str->whereHas('product', function ($str) use ($keyword) {
-                        $str->where('products.nro_interno', 'like', "%{$keyword}");
-                        /*$str->whereHas('item', function ($str) use ($keyword) {
-                            $str->where('items.product.nro_interno', 'like', "%{$keyword}%");
-                        });*/
-                    });
-                });
-            })
-            ->filterColumn('producto', function ($query, $keyword) {
-                $query->orwhereHas('invoice_items', function ($str) use ($keyword) {
-                    $str->whereHas('product', function ($str) use ($keyword) {
-                        $str->whereHas('item', function ($str) use ($keyword) {
-                            $str->where('item_name', 'like', "%{$keyword}%");
-                        });
-                    });
-                });
-            })
-
-            ->filterColumn('vendedor', function ($query, $keyword) {
-                $query->orwhereHas('vendedor', function ($str) use ($keyword) {
-                    $str->where('name', 'like', "%{$keyword}%");
-                });
-            })
-
-            ->filterColumn('fecha_pago', function ($query, $keyword) {
-                $query->orwhereHas('transaction', function ($str) use ($keyword) {
-                    $str->where('trans_date', 'like', "%{$keyword}%");
-                });
-            })
-
-           /*  ->filterColumn('porcentajeComision', function ($query, $keyword) {
-
-
-
-                $query->orwhereHas('comision', function ($str) use ($keyword) {
-                    $str->where('porcentaje', 'like', "%{$keyword}%");
-                });
-            })*/
-            ->filterColumn('invoice_number', function ($query, $keyword) {
-
-
-                $sql = "CONCAT(users.first_name,'-',users.last_name)  like ?";
-                // $query->orwhereHas('tramitador', function ($str) use ($keyword) {
-                //     $str->where('name', 'like', "%{$keyword}%");
-                // });
-
-                $query->where('invoice_number', 'like', "%{$keyword}%");
-            })
-            ->filterColumn('contact_name', function ($query, $keyword) {
-                $sql = "all_contacts.contact_name  like ?";
-                $query->whereRaw($sql, ["%{$keyword}%"]);
-            })
-            ->editColumn('invoice_date', function ($invoice) {
-                $date_format = get_company_option('date_format', 'Y-m-d');
-                return date($date_format, strtotime($invoice->invoice_date));
-            })
-            ->editColumn('fecha_entrega', function ($invoice) {
-                $date_format = get_company_option('date_format', 'Y-m-d');
-                if ($invoice->fecha_entrega)
-                    return date($date_format, strtotime($invoice->fecha_entrega));
-                else
-                    return '';
-            })
-
-
-            //ultima fecha de pago
-            ->editColumn('fecha_pago', function ($invoice) {
-                $date_format = get_company_option('date_format', 'Y-m-d');
-                $transactions = Transaction::where("invoice_id", $invoice->id)->orderBy('id', 'desc')->first();
-                if (isset($transactions)) {
-                    return date($date_format, strtotime($transactions->trans_date));
-                }
-                return '';
-            })
-            ->editColumn('monto_adeudado', function ($invoice) use ($currency) {
-				$salesReturnstotal = SalesReturn::where("customer_id",$invoice->client_id)->where("invoice_id",$invoice->id)->sum('grand_total');
-				$invoicepaidtotal = Transaction::where("type","income")->where("dr_cr","cr")->where("invoice_id",$invoice->id)->sum('base_amount');
-                $t = (($invoice->grand_total-$salesReturnstotal) - $invoicepaidtotal);
-                $acc_currency = currency($invoice->client->currency);
-                if ($invoice->usd) {
-                    $acc_currency = 'USD';
-                }
-
-                // if ($acc_currency != $currency) {
-                //     return "<span class='float-right'>" . decimalPlace($t, $currency) . "</span><br>
-                // 						<span class='float-right'><b>" . decimalPlace($t, $acc_currency) . "</b></span>";
-                // } else {
-                //     return "<span class='float-right'>" . decimalPlace($t, $currency) . "</span>";
-                // }
-                return "<span class='float-right'>" . decimalPlace($t, $acc_currency) . "</span>";
-                //return $t;
-            })
-			->editColumn('paid', function ($invoice) use ($currency) {
-                //$t = $invoice->paid;
-				$t = Transaction::where("type","income")->where("dr_cr","cr")->where("invoice_id",$invoice->id)->sum('base_amount');
-				
-				/*$results = YourModel::query()
-    ->selectRaw('SUM(column1) as total_c1, SUM(column2) as total_c2')
-    ->first();
-
-// Accessing the results
-$totalC1 = $results->total_c1;
-$totalC2 = $results->total_c2;*/
-				
-                $acc_currency = currency($invoice->client->currency);
-                if ($invoice->usd) {
-                    $acc_currency = 'USD';
-                }
-                //return "<span class='float-right'>" . $acc_currency . "1111</span>";
-                return "<span class='float-right'>" . decimalPlace($t, $acc_currency) . "</span>";
-            })
-
-
-
-            ->filterColumn('monto_adeudado', function ($query, $keyword) {})
-            // ->editColumn('due_date', function ($invoice) {
-            //     $date_format = get_company_option('date_format', 'Y-m-d');
-            //     return date($date_format, strtotime($invoice->due_date));
-            // })
-            ->editColumn('vendedor', function ($invoice) {
-                $vend = $invoice->vendedor->name;
-                return $vend;
-            })
-
-            ->editColumn('porcentajeComision', function ($invoice) {
-                $percent = $invoice->comision->porcentaje;
-                return $percent;
-            })
-
-            ->editColumn('comision', function ($invoice) {
-                $comision = $invoice->comision->monto;
-
-
-                return $comision;
-            })
-            ->editColumn('grand_total', function ($invoice) use ($currency) {
-				$salesReturnstotal = SalesReturn::where("customer_id",$invoice->client_id)->where("invoice_id",$invoice->id)->sum('grand_total');
-                $acc_currency = currency($invoice->client->currency);
-                // dump($invoice->is_usd);
-                if ($invoice->is_usd) {
-
-                    $acc_currency = 'USD';
-                }
-
-
-                // if ($acc_currency != $currency) {
-                //     return "<span class='float-right'>" . decimalPlace($invoice->grand_total, $currency) . "</span><br>
-                // 						<span class='float-right'><b>" . decimalPlace($invoice->converted_total, $acc_currency) . "</b></span>";
-                // } else {
-                //     return "<span class='float-right'>" . decimalPlace($invoice->grand_total, $currency) . "</span>";
-                // }
-                return "<span class='float-right'>" . decimalPlace(($invoice->grand_total-$salesReturnstotal), $acc_currency) . "</span>";
-            })
-            ->editColumn('status', function ($invoice) {
-                return invoice_status($invoice->status);
-            })
-            ->addColumn('action', function ($invoice) use ($aFacturar) {
-				if  ($invoice->status == 'Canceled')
-				{
-					return $html = 'CANCELADA'; 
-				}
-                if (!$aFacturar) {
-                    $class = 'd-none';
-                    if (auth()->user()->role->name == 'Gerencial' || auth()->user()->role->name == null) {
-                        $class = '';
-                    }
-
-                    $html = '<div class="dropdown text-center">'
-                        . '<button class="btn btn-primary btn-xs dropdown-toggle" type="button" data-toggle="dropdown">'
-                        . _lang('Action') . '&nbsp;<i class="fas fa-angle-down"></i></button>'
-                        . '<div class="dropdown-menu">'
-                        . '<a class="dropdown-item" href="' . action('InvoiceController@edit', $invoice->id) . '"><i class="fas fa-edit"></i> ' . _lang('Edit') . '</a>'
-                        . '<a class="dropdown-item ajax-modal ' . $class . '" href="' . action('InvoiceController@create_comision', $invoice->id) .
-                        '"><i class="fas fa-usd"></i> ' . _lang('Comisión') . '</a>'
-                        . '<a class="dropdown-item ajax-modal ' . $class . '" href="' . action('InvoiceController@create_observaciones', $invoice->id) .
-                        '"><i class="fas fa-usd"></i> ' . _lang('Observaciones') . '</a>'
-                        . '<a class="dropdown-item" href="' . action('InvoiceController@show', $invoice->id) . '" data-title="' . _lang('View Invoice') . '" data-fullscreen="true"><i class="fas fa-eye"></i> ' . _lang('View') . '</a>'
-                        . '<a href="' . url('invoices/create_payment/' . $invoice->id) . '" data-title="' . _lang('Make Payment') . '" class="dropdown-item ajax-modal"><i class="fas fa-credit-card"></i> ' . _lang('Make Payment') . '</a>'
-                        . '<a href="' . url('invoices/view_payment/' . $invoice->id) . '" data-title="' . _lang('View Payment') . '" data-fullscreen="true" class="dropdown-item ajax-modal"><i class="fas fa-credit-card"></i> ' . _lang('View Payment') . '</a>';
-
-                    //if (auth()->user()->role->name == 'Gerencial' || auth()->user()->role->name == 'Cajera') {
-                        $html .= '<form action="' . action('InvoiceController@destroy', $invoice['id']) . '" method="post">'
-                            . csrf_field()
-                            . '<input name="_method" type="hidden" value="DELETE">'
-                            . '<button class="button-link btn-remove-invoice" type="submit"><i class="fas fa-recycle"></i> ' . _lang('Anular') . '</button>'
-                            . '</form>';
-                    //}
-
-                    $html .= '</div></div>';
-                    return $html;
-                } else {
-                    return '<div class="dropdown text-center">'
-                        . '<button class="btn btn-primary btn-xs dropdown-toggle" type="button" data-toggle="dropdown">'
-                        . _lang('Action') . '&nbsp;<i class="fas fa-angle-down"></i></button>'
-                        . '<div class="dropdown-menu">'
-                        . '<a class="dropdown-item" href="#"><i class="fas fa-money-bill"></i> ' . _lang('Facturar') . '</a>'
-                        . '</div></div>';
-                }
-            })
-
-            ->setRowId(function ($invoice) {
-                return "row_" . $invoice->id;
-            })
-            ->rawColumns(['grand_total', 'status', 'action', 'contact_name', 'producto', 'idproducto', 'checkbox', 'invoice_number', 'monto_adeudado', 'nro_interno','paid'])
-            ->make(true);
-    }
+    
 	
 	 public function ConsultaVentas(Request $request)
     {
@@ -5649,22 +5240,25 @@ $totalC2 = $results->total_c2;*/
 									$salesReturnItem->save();
 									// stock a revision
 									Product::where('id', $p_item->product_id)->update(['stock' => 0]);
-									$estatus_item='pendiente';
+									$estatus_item='procesada';
 									//
-									 if (is_null($p_item->product->fecha_desarme_a_stock))
-									 {
-										Product::where('id', $p_item->product_id)->delete();
+									 //if (is_null($p_item->product->fecha_desarme_a_stock))
+									 //{
+										//Product::where('id', $p_item->product_id)->delete();
+									if (blank($p_item?->product?->fecha_desarme_a_stock)) {
+											 Product::where('id', $p_item->product_id)->delete();									
 									 }else{
-									$productReturn = new ProductReturn();
-									$productReturn->return_date = $salesReturn->return_date;
-									$productReturn->invoice_id = $salesReturn->invoice_id;
-									$productReturn->product_id = $p_item->product_id;;
-									$productReturn->quantity =  $p_item->quantity;
-									$productReturn->note = $observacion;
-									$productReturn->status = $estatus_item;
-									$productReturn->company_id = $p_item->company_id;
-									$productReturn->return_number =  $salesReturn->id;
-									$productReturn->save();
+										Product::where('id', $p_item->product_id)->update(['stock' => 1]);
+										$productReturn = new ProductReturn();
+										$productReturn->return_date = $salesReturn->return_date;
+										$productReturn->invoice_id = $salesReturn->invoice_id;
+										$productReturn->product_id = $p_item->product_id;;
+										$productReturn->quantity =  $p_item->quantity;
+										$productReturn->note = $observacion;
+										$productReturn->status = $estatus_item;
+										$productReturn->company_id = $p_item->company_id;
+										$productReturn->return_number =  $salesReturn->id;
+										$productReturn->save();
 									 }
 									
 									Orden_desarme::where('id_venta', $invoice->id)->where('product_id', $p_item->product_id)
@@ -6715,11 +6309,12 @@ public function guardarComision($request, $invoice)
 
     return Datatables::eloquent($invoices)
         ->addColumn('checkbox', function ($invoice) {
-            $d = isset($invoice->comision->isPaid) ? 'disabled' : '';
-            if (auth()->user()->role->name == 'Gerencial' || auth()->user()->role->name == null) {
-                return "<input $d class='form-check' name='paidComi[]' type='checkbox' value='" . $invoice->id . "' >";
-            }
-            return "x";
+            //$d = isset($invoice->comision->isPaid) ? 'disabled' : '';
+            //if (auth()->user()->role->name == 'Gerencial' || auth()->user()->role->name == null) {
+            //    return "<input $d class='form-check' name='paidComi[]' type='checkbox' value='" . $invoice->id . "' >";
+            //}
+            //return "x";
+			return "<input class='form-check' name='paidComi[]' type='checkbox' value='" . $invoice->id . "' >";
         })
         ->addColumn('invoice_number', function ($invoice) {
             $in = 'VEN-';
@@ -6742,7 +6337,7 @@ public function guardarComision($request, $invoice)
             if ($datos['es_unico_agrupado'] || isset($request->exportar)) {
                 return $datos['marca_modelo_html'];
             }
-
+			
             return '<a class="view-details" href="javascript:void(0)" 
                 data-title="Nros Internos Factura : ' . ($invoice->invoice_number ?? '') . '"
                 data-body=\'' . htmlspecialchars($datos['marca_modelo_html'], ENT_QUOTES, 'UTF-8') . '\' 
@@ -6757,14 +6352,14 @@ public function guardarComision($request, $invoice)
             if ($datos['es_unico_pieza'] || isset($request->exportar)) {
                 return $datos['pieza_html'];
             }
-
+			
             return '<a class="view-details" href="javascript:void(0)" 
                 data-title="Detalles de Factura : ' . ($invoice->invoice_number ?? '') . '"
                 data-body=\'' . htmlspecialchars($datos['pieza_html'], ENT_QUOTES, 'UTF-8') . '\' 
                 data-toggle="modal" 
                 data-target="#detailsModal">
                 <i class="fa fa-list-alt text-primary" aria-hidden="true"></i> Detalle
-            </a>';
+            </a>'. $datos['resumen_pieza_html'];
         })
         ->addColumn('nro_interno', function ($invoice) use ($request) {
             $datos = $this->procesarItemsFactura($invoice);
@@ -7410,112 +7005,6 @@ public function guardarComision($request, $invoice)
 					->rawColumns(['grand_total', 'status', 'action', 'contact_name', 'producto', 'idproducto', 'checkbox', 'invoice_number', 'monto_adeudado', 'nro_interno','paid','pieza','marca_modelo','entregado'])
 					->make(true);
 			}	
-			
-				/**
-				 * Procesa los ítems de una factura una sola vez por fila y guarda el resultado en caché local.
-				 */
-			/*	private function procesarItemsFactura($invoice): array
-				{
-					static $cache = [];
-
-					// Si esta factura ya se procesó en otro addColumn de esta misma fila, la devolvemos directo
-					if (isset($cache[$invoice->id])) {
-						return $cache[$invoice->id];
-					}
-
-					// Usamos la relación precargada con 'with' (sin hacer nuevas consultas SQL)
-					$items = $invoice->invoice_items->filter()->sortBy('product.nro_interno');
-
-					// --- 1. GENERAR DATOS PARA COLUMNA "PIEZA" ---
-					$htmlPieza = '';
-					if ($items->count() === 1) {
-						$item = $items->first();
-						$alias = nroInternoAlias(
-							$item->product->company_id ?? null,
-							$item->product->tipo_vehiculo ?? null,
-							$item->product->nro_interno ?? null
-						) ?: 'Sin Nro Interno';
-
-						$productoId = $item->product->id ?? '';
-						$itemNombre = $item->product->item->item_name ?? '';
-						$htmlPieza = "({$productoId}) {$alias} - {$itemNombre}";
-					} elseif ($items->isNotEmpty()) {
-						$tabla = '<table class="table table-striped"><thead><tr><th>ID</th><th>Nro Interno</th><th>Ítem</th></tr></thead><tbody>';
-						foreach ($items as $item) {
-							$alias = nroInternoAlias(
-								$item->product->company_id ?? null,
-								$item->product->tipo_vehiculo ?? null,
-								$item->product->nro_interno ?? null
-							) ?: 'Sin Nro Interno';
-
-							$tabla .= '<tr>'
-								. '<td>' . ($item->product->id ?? '') . '</td>'
-								. '<td>' . $alias . '</td>'
-								. '<td>' . ($item->product->item->item_name ?? '') . '</td>'
-								. '</tr>';
-						}
-						$tabla .= '</tbody></table>';
-						$htmlPieza = $tabla;
-					}
-
-					  // --- 2. COLUMNAS AGRUPADAS POR "NRO_INTERNO" (Nro Interno + Marca/Modelo) ---
-					$itemsAgrupados = $items->groupBy('product.nro_interno')->sortKeys()->map->first();
-					$htmlNroInterno = '';
-					$htmlMarcaModelo = '';
-
-					if ($itemsAgrupados->count() === 1) {
-						$item = $itemsAgrupados->first();
-						$car = $item->product;
-
-						// Nro Interno único
-						$htmlNroInterno = nroInternoAlias(
-							$car->company_id ?? null,
-							$car->tipo_vehiculo ?? null,
-							$car->nro_interno ?? null
-						);
-
-						// Marca y Modelo único (usando la relación marcaModelo)
-						$marca  = $car->marcaModelo->marca->marca ?? '';
-						$modelo = $car->marcaModelo->modelo->modelo ?? '';
-						$htmlMarcaModelo = trim("{$marca} {$modelo}");
-
-					} elseif ($itemsAgrupados->isNotEmpty()) {
-						$tablaNro = '<table class="table table-striped"><thead><tr><th>Nro Interno</th></tr></thead><tbody>';
-						$tablaMarca = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Marca / Modelo</th></tr></thead><tbody>';
-
-						foreach ($itemsAgrupados as $item) {
-							$car = $item->product;
-							$alias = nroInternoAlias(
-								$car->company_id ?? null,
-								$car->tipo_vehiculo ?? null,
-								$car->nro_interno ?? null
-							) ?: 'Sin Nro Interno';
-
-							$marca  = $car->marcaModelo->marca->marca ?? '';
-							$modelo = $car->marcaModelo->modelo->modelo ?? '';
-							$marcaModeloTxt = trim("{$marca} {$modelo}") ?: 'Sin Marca/Modelo';
-
-							$tablaNro .= '<tr><td>' . $alias . '</td></tr>';
-							$tablaMarca .= '<tr><td>' . $alias . '</td><td>' . $marcaModeloTxt . '</td></tr>';
-						}
-
-						$tablaNro .= '</tbody></table>';
-						$tablaMarca .= '</tbody></table>';
-
-						$htmlNroInterno = $tablaNro;
-						$htmlMarcaModelo = $tablaMarca;
-					}
-
-					// Guardamos en el caché estático para que los siguientes addColumn lo reutilicen
-					return $cache[$invoice->id] = [
-						'es_unico_pieza' => $items->count() === 1,
-						'es_unico_nro'   => $itemsAgrupados->count() === 1,
-						'pieza_html'     => $htmlPieza,
-						'marcamodelo_html'     => $htmlMarcaModelo,
-						'nro_html'       => $htmlNroInterno,
-					];
-				}*/
-
 
 private function procesarItemsFactura($invoice): array
 {
@@ -7529,69 +7018,101 @@ private function procesarItemsFactura($invoice): array
     $invoice->loadMissing([
         'invoice_items.ordenDespacho',
         'invoice_items.product.item',
+        'invoice_items.product.img',
+		'invoice_items.product.deposito', 
         'invoice_items.product.marcaModelo.marca',
         'invoice_items.product.marcaModelo.modelo',
     ]);
 
-    $items = $invoice->invoice_items->filter()->sortBy('product.nro_interno');
+    $items     = $invoice->invoice_items->filter()->sortBy('product.nro_interno');
+    $esAnulada = strtolower($invoice->status ?? '') === 'canceled';
 
+    // Helpers internos
+    $getAlias = fn ($product) => nroInternoAlias(
+        $product->company_id ?? null,
+        $product->tipo_vehiculo ?? null,
+        $product->nro_interno ?? null
+    ) ?: 'Sin Nro Interno';
+
+    $esEliminado = fn ($product) => is_null($product) || filled($product->deleted_at);
+
+    // Helper para generar el enlace de fotos usando ajax-modal y ProductController@show
+    $getBotonFotos = function ($product, $eliminado) {
+        if ($eliminado || empty($product?->id) || $product->img->isEmpty()) {
+            return '';
+        }
+
+        $totalFotos = $product->img->count();
+        $url        = action('ProductController@show', $product->id);
+
+        return '<a href="' . $url . '" class="btn btn-xs btn-outline-primary ajax-modal ml-1" '
+            . 'data-title="Fotos de la Pieza">'
+            . '<i class="fas fa-camera"></i> Fotos (' . $totalFotos . ')'
+            . '</a>';
+    };
+
+    // 1. Construcción de HTML de Piezas
     $htmlPieza = '';
     if ($items->count() === 1) {
-        $item = $items->first();
-        $product = $item->product;
-        $orden = $item->ordenDespacho;
+        $item      = $items->first();
+        $product   = $item->product;
+        $orden     = $item->ordenDespacho;
+        $eliminado = $esEliminado($product);
 
-        $alias = nroInternoAlias(
-            $product->company_id ?? null,
-            $product->tipo_vehiculo ?? null,
-            $product->nro_interno ?? null
-        ) ?: 'Sin Nro Interno';
-
-        $productoId = $product->id ?? '';
+        $alias      = $getAlias($product);
+        $productoId = $eliminado ? '' : ($product?->id ?? '');
         $itemNombre = $product->item->item_name ?? '';
-        $estatusTxt = ($product && !empty($product->deleted_at))
-            ? ' <span class="badge badge-warning">No se desarmó</span>'
-            : '';
+        $btnFotos   = $getBotonFotos($product, $eliminado);
 
-        // Mostrar estatus y fecha de entrega de ordenDespacho si existe
+        // Mostrar depósito solo si el producto está activo y tiene valor
+		 $nombreDeposito = $product->deposito?->nombre ?? '';
+			$depositoTxt    = (!$eliminado && filled($nombreDeposito))
+			? " <small class=\"text-muted\">[Dep: " . e($nombreDeposito) . "]</small>"
+			: '';
+
+        $estatusTxt = '';
+        if ($eliminado) {
+            $estatusTxt = ' <span class="badge badge-warning">No se desarmó</span>';
+        } elseif ($esAnulada) {
+            $estatusTxt = ' <span class="badge badge-danger">Anulado</span>';
+        }
+
+        // Ocultar Pendiente si el producto no se desarmó O si la factura está anulada
         $despachoTxt = '';
-        if ($orden) {
-            $fechaEntrega = !empty($orden->f_entrega)
+        if ($orden && !$eliminado && !$esAnulada) {
+            $fechaEntrega = filled($orden->f_entrega)
                 ? ' (' . \Carbon\Carbon::parse($orden->f_entrega)->format('d/m/Y') . ')'
                 : '';
             $estatusOrden = ucfirst($orden->estatus ?? 'Con orden');
-            $despachoTxt = " <span class=\"badge badge-info\">{$estatusOrden}{$fechaEntrega}</span>";
+            $despachoTxt  = " <span class=\"badge badge-info\">{$estatusOrden}{$fechaEntrega}</span>";
         }
 
-        $htmlPieza = "({$productoId}) {$alias} - {$itemNombre}{$estatusTxt}{$despachoTxt}";
+        $htmlPieza = trim("{$productoId} {$alias} - {$itemNombre}{$depositoTxt}{$estatusTxt}{$despachoTxt} {$btnFotos}");
 
     } elseif ($items->isNotEmpty()) {
-        $tabla = '<table class="table table-striped"><thead><tr>'
-            . '<th>ID</th>'
-            . '<th>Nro Interno</th>'
-            . '<th>Ítem</th>'
-            . '<th>Estatus</th>'
-            . '<th>Despacho / Entrega</th>'
-            . '</tr></thead><tbody>';
-
+        $filas = '';
         foreach ($items as $item) {
-            $product = $item->product;
-            $orden = $item->ordenDespacho;
+            $product   = $item->product;
+            $orden     = $item->ordenDespacho;
+            $eliminado = $esEliminado($product);
+            $btnFotos  = $getBotonFotos($product, $eliminado) ?: '<span class="text-muted">-</span>';
+			
+			 $nombreDeposito = $product->deposito?->nombre ?? '';
+			$depositoCell   = (!$eliminado && filled($nombreDeposito))
+				? e($nombreDeposito)
+				: '<span class="text-muted">-</span>';
 
-            $alias = nroInternoAlias(
-                $product->company_id ?? null,
-                $product->tipo_vehiculo ?? null,
-                $product->nro_interno ?? null
-            ) ?: 'Sin Nro Interno';
 
-            $esEliminado = ($product && !empty($product->deleted_at));
-            $estatusBadge = $esEliminado
-                ? '<span class="badge badge-warning">No se desarmó</span>'
-                : '<span class="badge badge-success">Activo</span>';
+            if ($eliminado) {
+                $estatusBadge = '<span class="badge badge-warning">No se desarmó</span>';
+            } elseif ($esAnulada) {
+                $estatusBadge = '<span class="badge badge-danger">Anulado</span>';
+            } else {
+                $estatusBadge = '<span class="badge badge-success">Activo</span>';
+            }
 
-            // Construir celda de orden de despacho si existe
-            if ($orden) {
-                $fechaEntrega = !empty($orden->f_entrega)
+            if ($orden && !$eliminado && !$esAnulada) {
+                $fechaEntrega = filled($orden->f_entrega)
                     ? '<br><small class="text-muted">' . \Carbon\Carbon::parse($orden->f_entrega)->format('d/m/Y') . '</small>'
                     : '';
                 $estatusOrden = ucfirst($orden->estatus ?? 'Con orden');
@@ -7600,235 +7121,403 @@ private function procesarItemsFactura($invoice): array
                 $despachoCell = '<span class="text-muted">-</span>';
             }
 
-            $tabla .= '<tr>'
-                . '<td>' . ($product->id ?? '') . '</td>'
-                . '<td>' . $alias . '</td>'
+            $filas .= '<tr>'
+                . '<td>' . ($eliminado ? '' : ($product?->id ?? '')) . '</td>'
+                . '<td>' . $getAlias($product) . '</td>'
                 . '<td>' . ($product->item->item_name ?? '') . '</td>'
+                . '<td>' . $depositoCell . '</td>'
                 . '<td>' . $estatusBadge . '</td>'
                 . '<td>' . $despachoCell . '</td>'
+                . '<td class="text-center">' . $btnFotos . '</td>'
                 . '</tr>';
         }
-        $tabla .= '</tbody></table>';
-        $htmlPieza = $tabla;
+
+        $htmlPieza = '<table class="table table-striped"><thead><tr>'
+            . '<th>ID</th><th>Nro Interno</th><th>Ítem</th><th>Depósito</th><th>Estatus</th><th>Despacho / Entrega</th><th>Fotos</th>'
+            . '</tr></thead><tbody>' . $filas . '</tbody></table>';
     }
 
-    $itemsAgrupados = $items->groupBy('product.nro_interno')->sortKeys()->map->first();
-    $htmlNroInterno = '';
-    $htmlMarcaModelo = '';
+    // 2. Construcción de HTML Agrupado por Nro Interno y Marca/Modelo
+    $gruposPorVehiculo = $items->groupBy('product.nro_interno')->sortKeys();
+    $htmlNroInterno    = '';
+    $htmlMarcaModelo   = '';
 
-    if ($itemsAgrupados->count() === 1) {
-        $item = $itemsAgrupados->first();
-        $car = $item->product;
-        $esEliminado = ($car && !empty($car->deleted_at));
-        $estatusTxt = $esEliminado ? ' <span class="badge badge-warning">No se desarmó</span>' : '';
+    if ($gruposPorVehiculo->count() === 1) {
+        $grupoItems      = $gruposPorVehiculo->first();
+        $car             = $grupoItems->first()->product;
+        $todosEliminados = $grupoItems->every(fn ($item) => $esEliminado($item->product));
+        $estatusTxt      = $todosEliminados ? ' <span class="badge badge-warning">No se desarmó</span>' : '';
 
-        // Nro Interno único
-        $alias = nroInternoAlias(
-            $car->company_id ?? null,
-            $car->tipo_vehiculo ?? null,
-            $car->nro_interno ?? null
-        );
-        $htmlNroInterno = $alias . $estatusTxt;
+        $htmlNroInterno = $getAlias($car) . $estatusTxt;
 
-        // Marca y Modelo único
         $marca  = $car->marcaModelo->marca->marca ?? '';
         $modelo = $car->marcaModelo->modelo->modelo ?? '';
-        $htmlMarcaModelo = trim("{$marca} {$modelo}") . $estatusTxt;
+        $htmlMarcaModelo = (trim("{$marca} {$modelo}") ?: 'Sin Marca/Modelo') . $estatusTxt;
 
-    } elseif ($itemsAgrupados->isNotEmpty()) {
-        $tablaNro = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Estatus</th></tr></thead><tbody>';
-        $tablaMarca = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Marca / Modelo</th><th>Estatus</th></tr></thead><tbody>';
+    } elseif ($gruposPorVehiculo->isNotEmpty()) {
+        $filasNro   = '';
+        $filasMarca = '';
 
-        foreach ($itemsAgrupados as $item) {
-            $car = $item->product;
-            $alias = nroInternoAlias(
-                $car->company_id ?? null,
-                $car->tipo_vehiculo ?? null,
-                $car->nro_interno ?? null
-            ) ?: 'Sin Nro Interno';
+        foreach ($gruposPorVehiculo as $grupoItems) {
+            $car             = $grupoItems->first()->product;
+            $alias           = $getAlias($car);
+            $todosEliminados = $grupoItems->every(fn ($item) => $esEliminado($item->product));
 
             $marca  = $car->marcaModelo->marca->marca ?? '';
             $modelo = $car->marcaModelo->modelo->modelo ?? '';
             $marcaModeloTxt = trim("{$marca} {$modelo}") ?: 'Sin Marca/Modelo';
 
-            $esEliminado = ($car && !empty($car->deleted_at));
-            $estatusBadge = $esEliminado
+            $estatusBadge = $todosEliminados
                 ? '<span class="badge badge-warning">No se desarmó</span>'
                 : '<span class="badge badge-success">Activo</span>';
 
-            $tablaNro .= '<tr><td>' . $alias . '</td><td>' . $estatusBadge . '</td></tr>';
-            $tablaMarca .= '<tr><td>' . $alias . '</td><td>' . $marcaModeloTxt . '</td><td>' . $estatusBadge . '</td></tr>';
+            $filasNro   .= "<tr><td>{$alias}</td><td>{$estatusBadge}</td></tr>";
+            $filasMarca .= "<tr><td>{$alias}</td><td>{$marcaModeloTxt}</td><td>{$estatusBadge}</td></tr>";
         }
 
-        $tablaNro .= '</tbody></table>';
-        $tablaMarca .= '</tbody></table>';
+        $htmlNroInterno = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Estatus</th></tr></thead><tbody>'
+            . $filasNro . '</tbody></table>';
 
-        $htmlNroInterno = $tablaNro;
-        $htmlMarcaModelo = $tablaMarca;
+        $htmlMarcaModelo = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Marca / Modelo</th><th>Estatus</th></tr></thead><tbody>'
+            . $filasMarca . '</tbody></table>';
     }
-	
-	 // Separar ítems entregados de los faltantes
-    [$itemsEntregados, $itemsFaltantes] = $items->partition(function ($item) {
-        return $item->ordenDespacho !== null
-            && (!empty($item->ordenDespacho->f_entrega) || $item->ordenDespacho->estatus === 'despachado');
+
+    // 3. Clasificar en 3 grupos: entregados, faltantes y eliminados
+    $grupos = $items->groupBy(function ($item) use ($esEliminado, $esAnulada) {
+        if ($esEliminado($item->product) || $esAnulada) {
+            return 'eliminados';
+        }
+
+        if ($item->ordenDespacho !== null && (filled($item->ordenDespacho->f_entrega) || $item->ordenDespacho->estatus === 'despachado')) {
+            return 'entregados';
+        }
+
+        return 'faltantes';
     });
+
+    $itemsEntregados = $grupos->get('entregados', collect());
+    $itemsFaltantes  = $grupos->get('faltantes', collect());
+    $itemsEliminados = $grupos->get('eliminados', collect());
 
     $totalItems      = $items->count();
     $totalEntregados = $itemsEntregados->count();
     $totalFaltantes  = $itemsFaltantes->count();
+    $totalEliminados = $itemsEliminados->count();
+    $totalActivos    = $totalItems - $totalEliminados;
 
-    // Generar badge resumen listo para mostrar en tabla/DataTable
+    // Contar cuántas piezas activas tienen al menos 1 foto
+    $totalConFotos = $items->filter(fn ($item) => !$esEliminado($item->product)
+        && filled($item->product?->id)
+        && $item->product->img->isNotEmpty()
+    )->count();
+
+    // 4. Generar resumen corto para mostrar debajo de "Detalle" (cuando hay > 1 ítem)
+    $resumenPartes = [];
+    if ($totalEntregados > 0) {
+        $resumenPartes[] = "{$totalEntregados} " . ($totalEntregados === 1 ? 'entregado' : 'entregados');
+    }
+    if ($totalFaltantes > 0) {
+        $resumenPartes[] = "{$totalFaltantes} " . ($totalFaltantes === 1 ? 'pendiente' : 'pendientes');
+    }
+    if ($totalEliminados > 0) {
+        $etiquetaEliminados = $esAnulada ? ($totalEliminados === 1 ? 'anulado' : 'anulados') : 'sin desarmar';
+        $resumenPartes[] = "{$totalEliminados} {$etiquetaEliminados}";
+    }
+
+    $textoResumen = implode(' / ', $resumenPartes);
+    if ($totalConFotos > 0) {
+        $extraFotos   = '<span class="text-primary"><i class="fas fa-camera"></i> ' . $totalConFotos . ' con fotos</span>';
+        $textoResumen = $textoResumen !== '' ? "{$textoResumen} · {$extraFotos}" : $extraFotos;
+    }
+
+    $htmlResumenPieza = $textoResumen !== ''
+        ? '<br><small class="text-muted">' . $textoResumen . '</small>'
+        : '';
+
+    // 5. Generar badge resumen de entrega
     if ($totalItems === 0) {
         $htmlEntrega = '<span class="badge badge-secondary">Sin ítems</span>';
-    } elseif ($totalFaltantes === 0) {
-        $htmlEntrega = '<span class="badge badge-success">Entregado completo (' . $totalEntregados . '/' . $totalItems . ')</span>';
-    } elseif ($totalEntregados === 0) {
-        $htmlEntrega = '<span class="badge badge-danger">Pendiente (' . $totalFaltantes . ' faltantes)</span>';
-    } else {
-        $htmlEntrega = '<span class="badge badge-warning">Parcial: ' . $totalEntregados . ' entregados / ' . $totalFaltantes . ' faltantes</span>';
+    } elseif ($esAnulada) {
+
+		$htmlEntrega = 'Anulado';
+		} elseif ($totalActivos === 0) {
+		$htmlEntrega = 'No se desarmó (' . $totalEliminados . ')';
+		} elseif ($totalFaltantes === 0) {
+		$extraEliminados = $totalEliminados > 0 ? " | {$totalEliminados} sin desarmar" : '';
+		$htmlEntrega = 'Entregado completo (' . $totalEntregados . '/' . $totalActivos . $extraEliminados . ')';
+		} elseif ($totalEntregados === 0) {
+		$htmlEntrega = 'Pendiente (' . $totalFaltantes . ' faltantes)';
+		} else {
+		$htmlEntrega = 'Parcial: ' . $totalEntregados . ' entregados / ' . $totalFaltantes . ' faltantes';
+		}
+		return $cache[$invoice->id] = [
+		'es_unico_pieza'     => $totalItems === 1,
+		'es_unico_agrupado'  => $gruposPorVehiculo->count() === 1,
+		'anulado'            => $esAnulada,
+		'entregado'          => !$esAnulada && $totalItems > 0 && $totalFaltantes === 0,
+		'total_entregados'   => $totalEntregados,
+		'total_faltantes'    => $totalFaltantes,
+		'total_eliminados'   => $totalEliminados,
+		'total_con_fotos'    => $totalConFotos,
+		'entrega_html'       => $htmlEntrega,
+		'pieza_html'         => $htmlPieza,
+		'resumen_pieza_html' => $htmlResumenPieza,
+		'nro_html'           => $htmlNroInterno,
+		'marca_modelo_html'  => $htmlMarcaModelo,
+		];
+	}			
+
+private function procesarItemsFactura_xxxx($invoice): array
+{
+    static $cache = [];
+
+    if (isset($cache[$invoice->id])) {
+        return $cache[$invoice->id];
     }
+
+    // Cargar relaciones faltantes para evitar consultas N+1
+    $invoice->loadMissing([
+        'invoice_items.ordenDespacho',
+        'invoice_items.product.item',
+        'invoice_items.product.img',
+        'invoice_items.product.marcaModelo.marca',
+        'invoice_items.product.marcaModelo.modelo',
+    ]);
+
+    $items     = $invoice->invoice_items->filter()->sortBy('product.nro_interno');
+    $esAnulada = strtolower($invoice->status ?? '') === 'canceled';
+
+    // Helpers internos
+    $getAlias = fn ($product) => nroInternoAlias(
+        $product->company_id ?? null,
+        $product->tipo_vehiculo ?? null,
+        $product->nro_interno ?? null
+    ) ?: 'Sin Nro Interno';
+
+    $esEliminado = fn ($product) => is_null($product) || filled($product->deleted_at);
+
+    // Helper para generar el enlace de fotos usando ajax-modal y ProductController@show
+    $getBotonFotos = function ($product, $eliminado) {
+        if ($eliminado || empty($product?->id) || $product->img->isEmpty()) {
+            return '';
+        }
+
+        $totalFotos = $product->img->count();
+        $url        = action('ProductController@show', $product->id);
+
+        return '<a href="' . $url . '" class="btn btn-xs btn-outline-primary ajax-modal ml-1" '
+            . 'data-title="Fotos de la Pieza">'
+            . '<i class="fas fa-camera"></i> Fotos (' . $totalFotos . ')'
+            . '</a>';
+    };
+
+    // 1. Construcción de HTML de Piezas
+    $htmlPieza = '';
+    if ($items->count() === 1) {
+        $item      = $items->first();
+        $product   = $item->product;
+        $orden     = $item->ordenDespacho;
+        $eliminado = $esEliminado($product);
+
+        $alias      = $getAlias($product);
+        $productoId = $eliminado ? '' : ($product?->id ?? '');
+        $itemNombre = $product->item->item_name ?? '';
+        $btnFotos   = $getBotonFotos($product, $eliminado);
+
+        $estatusTxt = '';
+        if ($eliminado) {
+            $estatusTxt = ' <span class="badge badge-warning">No se desarmó</span>';
+        } elseif ($esAnulada) {
+            $estatusTxt = ' <span class="badge badge-danger">Anulado</span>';
+        }
+
+        // Ocultar Pendiente si el producto no se desarmó O si la factura está anulada
+        $despachoTxt = '';
+        if ($orden && !$eliminado && !$esAnulada) {
+            $fechaEntrega = filled($orden->f_entrega)
+                ? ' (' . \Carbon\Carbon::parse($orden->f_entrega)->format('d/m/Y') . ')'
+                : '';
+            $estatusOrden = ucfirst($orden->estatus ?? 'Con orden');
+            $despachoTxt  = " <span class=\"badge badge-info\">{$estatusOrden}{$fechaEntrega}</span>";
+        }
+
+        $htmlPieza = trim("{$productoId} {$alias} - {$itemNombre}{$estatusTxt}{$despachoTxt} {$btnFotos}");
+
+    } elseif ($items->isNotEmpty()) {
+        $filas = '';
+        foreach ($items as $item) {
+            $product   = $item->product;
+            $orden     = $item->ordenDespacho;
+            $eliminado = $esEliminado($product);
+            $btnFotos  = $getBotonFotos($product, $eliminado) ?: '<span class="text-muted">-</span>';
+
+            if ($eliminado) {
+                $estatusBadge = '<span class="badge badge-warning">No se desarmó</span>';
+            } elseif ($esAnulada) {
+                $estatusBadge = '<span class="badge badge-danger">Anulado</span>';
+            } else {
+                $estatusBadge = '<span class="badge badge-success">Activo</span>';
+            }
+
+            if ($orden && !$eliminado && !$esAnulada) {
+                $fechaEntrega = filled($orden->f_entrega)
+                    ? '<br><small class="text-muted">' . \Carbon\Carbon::parse($orden->f_entrega)->format('d/m/Y') . '</small>'
+                    : '';
+                $estatusOrden = ucfirst($orden->estatus ?? 'Con orden');
+                $despachoCell = '<span class="badge badge-info">' . $estatusOrden . '</span>' . $fechaEntrega;
+            } else {
+                $despachoCell = '<span class="text-muted">-</span>';
+            }
+
+            $filas .= '<tr>'
+                . '<td>' . ($eliminado ? '' : ($product?->id ?? '')) . '</td>'
+                . '<td>' . $getAlias($product) . '</td>'
+                . '<td>' . ($product->item->item_name ?? '') . '</td>'
+                . '<td>' . $estatusBadge . '</td>'
+                . '<td>' . $despachoCell . '</td>'
+                . '<td class="text-center">' . $btnFotos . '</td>'
+                . '</tr>';
+        }
+
+        $htmlPieza = '<table class="table table-striped"><thead><tr>'
+            . '<th>ID</th><th>Nro Interno</th><th>Ítem</th><th>Estatus</th><th>Despacho / Entrega</th><th>Fotos</th>'
+            . '</tr></thead><tbody>' . $filas . '</tbody></table>';
+    }
+
+    // 2. Construcción de HTML Agrupado por Nro Interno y Marca/Modelo
+    $gruposPorVehiculo = $items->groupBy('product.nro_interno')->sortKeys();
+    $htmlNroInterno    = '';
+    $htmlMarcaModelo   = '';
+
+    if ($gruposPorVehiculo->count() === 1) {
+        $grupoItems      = $gruposPorVehiculo->first();
+        $car             = $grupoItems->first()->product;
+        $todosEliminados = $grupoItems->every(fn ($item) => $esEliminado($item->product));
+        $estatusTxt      = $todosEliminados ? ' <span class="badge badge-warning">No se desarmó</span>' : '';
+
+        $htmlNroInterno = $getAlias($car) . $estatusTxt;
+
+        $marca  = $car->marcaModelo->marca->marca ?? '';
+        $modelo = $car->marcaModelo->modelo->modelo ?? '';
+        $htmlMarcaModelo = (trim("{$marca} {$modelo}") ?: 'Sin Marca/Modelo') . $estatusTxt;
+
+    } elseif ($gruposPorVehiculo->isNotEmpty()) {
+        $filasNro   = '';
+        $filasMarca = '';
+
+        foreach ($gruposPorVehiculo as $grupoItems) {
+            $car             = $grupoItems->first()->product;
+            $alias           = $getAlias($car);
+            $todosEliminados = $grupoItems->every(fn ($item) => $esEliminado($item->product));
+
+            $marca  = $car->marcaModelo->marca->marca ?? '';
+            $modelo = $car->marcaModelo->modelo->modelo ?? '';
+            $marcaModeloTxt = trim("{$marca} {$modelo}") ?: 'Sin Marca/Modelo';
+
+            $estatusBadge = $todosEliminados
+                ? '<span class="badge badge-warning">No se desarmó</span>'
+                : '<span class="badge badge-success">Activo</span>';
+
+            $filasNro   .= "<tr><td>{$alias}</td><td>{$estatusBadge}</td></tr>";
+            $filasMarca .= "<tr><td>{$alias}</td><td>{$marcaModeloTxt}</td><td>{$estatusBadge}</td></tr>";
+        }
+
+        $htmlNroInterno = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Estatus</th></tr></thead><tbody>'
+            . $filasNro . '</tbody></table>';
+
+        $htmlMarcaModelo = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Marca / Modelo</th><th>Estatus</th></tr></thead><tbody>'
+            . $filasMarca . '</tbody></table>';
+    }
+
+    // 3. Clasificar en 3 grupos: entregados, faltantes y eliminados
+    $grupos = $items->groupBy(function ($item) use ($esEliminado, $esAnulada) {
+        if ($esEliminado($item->product) || $esAnulada) {
+            return 'eliminados';
+        }
+
+        if ($item->ordenDespacho !== null && (filled($item->ordenDespacho->f_entrega) || $item->ordenDespacho->estatus === 'despachado')) {
+            return 'entregados';
+        }
+
+        return 'faltantes';
+    });
+
+    $itemsEntregados = $grupos->get('entregados', collect());
+    $itemsFaltantes  = $grupos->get('faltantes', collect());
+    $itemsEliminados = $grupos->get('eliminados', collect());
+
+    $totalItems      = $items->count();
+    $totalEntregados = $itemsEntregados->count();
+    $totalFaltantes  = $itemsFaltantes->count();
+    $totalEliminados = $itemsEliminados->count();
+    $totalActivos    = $totalItems - $totalEliminados;
+
+    // Contar cuántas piezas activas tienen al menos 1 foto
+    $totalConFotos = $items->filter(fn ($item) => !$esEliminado($item->product)
+        && filled($item->product?->id)
+        && $item->product->img->isNotEmpty()
+    )->count();
+
+    // 4. Generar resumen corto para mostrar debajo de "Detalle" (cuando hay > 1 ítem)
+    $resumenPartes = [];
+    if ($totalEntregados > 0) {
+        $resumenPartes[] = "{$totalEntregados} " . ($totalEntregados === 1 ? 'entregado' : 'entregados');
+    }
+    if ($totalFaltantes > 0) {
+        $resumenPartes[] = "{$totalFaltantes} " . ($totalFaltantes === 1 ? 'pendiente' : 'pendientes');
+    }
+    if ($totalEliminados > 0) {
+        $etiquetaEliminados = $esAnulada ? ($totalEliminados === 1 ? 'anulado' : 'anulados') : 'sin desarmar';
+        $resumenPartes[] = "{$totalEliminados} {$etiquetaEliminados}";
+    }
+
+    $textoResumen = implode(' / ', $resumenPartes);
+    if ($totalConFotos > 0) {
+        $extraFotos   = '<span class="text-primary"><i class="fas fa-camera"></i> ' . $totalConFotos . ' con fotos</span>';
+        $textoResumen = $textoResumen !== '' ? "{$textoResumen} · {$extraFotos}" : $extraFotos;
+    }
+
+    $htmlResumenPieza = $textoResumen !== ''
+        ? '<br><small class="text-muted">' . $textoResumen . '</small>'
+        : '';
+
+    // 5. Generar badge resumen de entrega
+    if ($totalItems === 0) {
+        $htmlEntrega = '<span class="badge badge-secondary">Sin ítems</span>';
+    } elseif ($esAnulada) {
+        $htmlEntrega = '<span class="badge badge-danger">Anulado</span>';
+    } elseif ($totalActivos === 0) {
+        $htmlEntrega = '<span class="badge badge-warning">No se desarmó (' . $totalEliminados . ')</span>';
+    } elseif ($totalFaltantes === 0) {
+        $extraEliminados = $totalEliminados > 0 ? " | {$totalEliminados} sin desarmar" : '';
+        $htmlEntrega = '<span class="badge badge-success">Entregado completo (' . $totalEntregados . '/' . $totalActivos . $extraEliminados . ')</span>';
+    } elseif ($totalEntregados === 0) {
+
+		$htmlEntrega = 'Pendiente (' . $totalFaltantes . ' faltantes)';
+		} else {
+		$htmlEntrega = 'Parcial: ' . $totalEntregados . ' entregados / ' . $totalFaltantes . ' faltantes';
+		}
+		return $cache[$invoice->id] = [
+		'es_unico_pieza'     => $totalItems === 1,
+		'es_unico_agrupado'  => $gruposPorVehiculo->count() === 1,
+		'anulado'            => $esAnulada,
+		'entregado'          => !$esAnulada && $totalItems > 0 && $totalFaltantes === 0,
+		'total_entregados'   => $totalEntregados,
+		'total_faltantes'    => $totalFaltantes,
+		'total_eliminados'   => $totalEliminados,
+		'total_con_fotos'    => $totalConFotos,
+		'entrega_html'       => $htmlEntrega,
+		'pieza_html'         => $htmlPieza,
+		'resumen_pieza_html' => $htmlResumenPieza,
+		'nro_html'           => $htmlNroInterno,
+		'marca_modelo_html'  => $htmlMarcaModelo,
+		];
+		}
+
+		
+
+
 	
-	  return $cache[$invoice->id] = [
-        'es_unico_pieza'    => $totalItems === 1,
-        'es_unico_agrupado' => $itemsAgrupados->count() === 1,
-        'entregado'         => $totalItems > 0 && $totalFaltantes === 0, // true si no falta ninguno
-        'total_entregados'  => $totalEntregados,
-        'total_faltantes'   => $totalFaltantes,
-        'entrega_html'      => $htmlEntrega,
-        'pieza_html'        => $htmlPieza,
-        'nro_html'          => $htmlNroInterno,
-        'marca_modelo_html' => $htmlMarcaModelo,
-    ];
-
-    /*return $cache[$invoice->id] = [
-        'es_unico_pieza'    => $items->count() === 1,
-        'es_unico_agrupado' => $itemsAgrupados->count() === 1,
-        'pieza_html'        => $htmlPieza,
-        'nro_html'          => $htmlNroInterno,
-        'marca_modelo_html' => $htmlMarcaModelo,
-    ];*/
-}
-
-
-			private function procesarItemsFactura_old($invoice): array
-			{
-				static $cache = [];
-
-				if (isset($cache[$invoice->id])) {
-					return $cache[$invoice->id];
-				}
-				
-				$items = $invoice->invoice_items->filter()->sortBy('product.nro_interno');
-
-				$htmlPieza = '';
-				if ($items->count() === 1) {
-					$item = $items->first();
-					$product = $item->product;
-
-					$alias = nroInternoAlias(
-						$product->company_id ?? null,
-						$product->tipo_vehiculo ?? null,
-						$product->nro_interno ?? null
-					) ?: 'Sin Nro Interno';
-
-					$productoId = $product->id ?? '';
-					$itemNombre = $product->item->item_name ?? '';
-					$estatusTxt = ($product && !empty($product->deleted_at)) ? ' <span class="badge badge-warning">No se desarmó</span>' : '';
-
-					$htmlPieza = "({$productoId}) {$alias} - {$itemNombre}{$estatusTxt}";
-
-				} elseif ($items->isNotEmpty()) {
-					$tabla = '<table class="table table-striped"><thead><tr><th>ID</th><th>Nro Interno</th><th>Ítem</th><th>Estatus</th></tr></thead><tbody>';
-
-					foreach ($items as $item) {
-						$product = $item->product;
-						$alias = nroInternoAlias(
-							$product->company_id ?? null,
-							$product->tipo_vehiculo ?? null,
-							$product->nro_interno ?? null
-						) ?: 'Sin Nro Interno';
-
-						$esEliminado = ($product && !empty($product->deleted_at));
-						$estatusBadge = $esEliminado 
-							? '<span class="badge badge-warning">No se desarmó</span>' 
-							: '<span class="badge badge-success">Activo</span>';
-
-						$tabla .= '<tr>'
-							. '<td>' . ($product->id ?? '') . '</td>'
-							. '<td>' . $alias . '</td>'
-							. '<td>' . ($product->item->item_name ?? '') . '</td>'
-							. '<td>' . $estatusBadge . '</td>'
-							. '</tr>';
-					}
-					$tabla .= '</tbody></table>';
-					$htmlPieza = $tabla;
-				}
-
-				$itemsAgrupados = $items->groupBy('product.nro_interno')->sortKeys()->map->first();
-				$htmlNroInterno = '';
-				$htmlMarcaModelo = '';
-
-				if ($itemsAgrupados->count() === 1) {
-					$item = $itemsAgrupados->first();
-					$car = $item->product;
-					$esEliminado = ($car && !empty($car->deleted_at));
-					$estatusTxt = $esEliminado ? ' <span class="badge badge-warning">No se desarmó</span>' : '';
-
-					// Nro Interno único
-					$alias = nroInternoAlias(
-						$car->company_id ?? null,
-						$car->tipo_vehiculo ?? null,
-						$car->nro_interno ?? null
-					);
-					$htmlNroInterno = $alias . $estatusTxt;
-
-					// Marca y Modelo único
-					$marca  = $car->marcaModelo->marca->marca ?? '';
-					$modelo = $car->marcaModelo->modelo->modelo ?? '';
-					$htmlMarcaModelo = trim("{$marca} {$modelo}") . $estatusTxt;
-
-				} elseif ($itemsAgrupados->isNotEmpty()) {
-					$tablaNro = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Estatus</th></tr></thead><tbody>';
-					$tablaMarca = '<table class="table table-striped"><thead><tr><th>Nro Interno</th><th>Marca / Modelo</th><th>Estatus</th></tr></thead><tbody>';
-
-					foreach ($itemsAgrupados as $item) {
-						$car = $item->product;
-						$alias = nroInternoAlias(
-							$car->company_id ?? null,
-							$car->tipo_vehiculo ?? null,
-							$car->nro_interno ?? null
-						) ?: 'Sin Nro Interno';
-
-						$marca  = $car->marcaModelo->marca->marca ?? '';
-						$modelo = $car->marcaModelo->modelo->modelo ?? '';
-						$marcaModeloTxt = trim("{$marca} {$modelo}") ?: 'Sin Marca/Modelo';
-
-						$esEliminado = ($car && !empty($car->deleted_at));
-						$estatusBadge = $esEliminado 
-							? '<span class="badge badge-warning">No se desarmó</span>' 
-							: '<span class="badge badge-success">Activo</span>';
-
-						$tablaNro .= '<tr><td>' . $alias . '</td><td>' . $estatusBadge . '</td></tr>';
-						$tablaMarca .= '<tr><td>' . $alias . '</td><td>' . $marcaModeloTxt . '</td><td>' . $estatusBadge . '</td></tr>';
-					}
-
-					$tablaNro .= '</tbody></table>';
-					$tablaMarca .= '</tbody></table>';
-
-					$htmlNroInterno = $tablaNro;
-					$htmlMarcaModelo = $tablaMarca;
-				}
-
-				return $cache[$invoice->id] = [
-					'es_unico_pieza'    => $items->count() === 1,
-					'es_unico_agrupado' => $itemsAgrupados->count() === 1,
-					'pieza_html'        => $htmlPieza,
-					'nro_html'          => $htmlNroInterno,
-					'marca_modelo_html' => $htmlMarcaModelo,
-				];
-			}
-			
-			
 		public function actualizarEstatusFacturas()
 {
     $actualizadas = 0;
