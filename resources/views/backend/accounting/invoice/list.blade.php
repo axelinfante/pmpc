@@ -1,4 +1,16 @@
 @extends('layouts.app')
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lozad/dist/lozad.min.js"></script>
+<style>
+#main_modal .modal-body, 
+.crm-scroll {
+    position: relative !important;
+}
+
+/* Evita que el menú de select2 quede recortado por el contenedor con scroll */
+.select2-container--open {
+    z-index: 99999 !important;
+}	
+ </style>
 @section('content')
     <style type="text/css">
         #invoice-table td:nth-child(5),
@@ -318,8 +330,9 @@
             }
         }
     },
+	order: [[1, 'desc']],
     columns: [
-        { data: "checkbox", name: "checkbox", orderable: false, searchable: false },
+         { data: "checkbox", name: "checkbox", orderable: false, searchable: false, className: "text-center align-middle" },
         { data: "invoice_number", name: "invoice_number" },
         { data: "contact_name", name: "contact_name" },
         { data: "invoice_date", name: "invoice_date" },
@@ -473,6 +486,46 @@ $('#filtro_status').on('select2:unselect select2:clear', function () {
 	
 })(jQuery);
 
+const observer = lozad('.lozad', {
+    rootMargin: '10px 0px', // margin around the root
+    threshold: 0.1,         // ratio of element visibility before loading
+    load: function(el) {
+        //console.log('Loading element:', el);
+        // Custom loading logic here
+      
+		
+		if (el.nodeName.toLowerCase() === 'video') {
+            // Si tiene data-src directo
+            if (el.dataset.src) {
+                el.src = el.dataset.src;
+            }
+            // Si tiene fuentes internas
+            const sources = el.querySelectorAll('source');
+            if (sources.length > 0) {
+                sources.forEach(source => {
+                    source.src = source.dataset.src;
+                });
+            }
+			  el.load(); // ¡Importante! Esto fuerza al navegador a leer el nuevo src
+		}else{
+			  el.src = el.dataset.src;
+		}
+    },
+    loaded: function(el) {
+        // Run after element is loaded
+        el.classList.add('fade-in');
+		
+		
+    }
+});
+	
+
+$("#main_modal").on('show.bs.modal', function () {
+		var zIndexPrincipal = parseInt($("#modal_principal").css("z-index")) || 1050;
+		$("#main_modal").css("z-index", zIndexPrincipal + 10);
+			observer.observe(); 
+	 });
+	 
   
     </script>
 @endsection
