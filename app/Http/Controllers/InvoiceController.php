@@ -4717,7 +4717,7 @@ return Datatables::eloquent($comisiones)
 									$salesReturnItem->sub_total =  $p_item->sub_total;
 									$salesReturnItem->company_id = $p_item->company_id;
 									$salesReturnItem->save();
-									$estatus_item='procesada';
+									$estatus_item='pendiente';
 									//aumenta stock
 
 									 Product::where('id', $p_item->product_id)->update(['stock' => 0]);
@@ -4726,7 +4726,7 @@ return Datatables::eloquent($comisiones)
 									 {
 										Product::where('id', $p_item->product_id)->delete();
 									 }else{
-										Product::where('id', $p_item->product_id)->update(['stock' => 1]); 
+										//Product::where('id', $p_item->product_id)->update(['stock' => 1]); 
 										$productReturn = new ProductReturn();
 										$productReturn->return_date = $salesReturn->return_date;
 										$productReturn->invoice_id = $salesReturn->invoice_id;
@@ -5240,15 +5240,15 @@ DB::table('saved_estimations')->insert($inserts);*/
 									$salesReturnItem->save();
 									// stock a revision
 									Product::where('id', $p_item->product_id)->update(['stock' => 0]);
-									$estatus_item='procesada';
+									$estatus_item='pendiente';
 									//
 									 //if (is_null($p_item->product->fecha_desarme_a_stock))
 									 //{
 										//Product::where('id', $p_item->product_id)->delete();
-									if (blank($p_item?->product?->fecha_desarme_a_stock)) {
+									 if (blank($p_item?->product?->fecha_desarme_a_stock)) {
 											 Product::where('id', $p_item->product_id)->delete();									
 									 }else{
-										Product::where('id', $p_item->product_id)->update(['stock' => 1]);
+										//Product::where('id', $p_item->product_id)->update(['stock' => 1]);
 										$productReturn = new ProductReturn();
 										$productReturn->return_date = $salesReturn->return_date;
 										$productReturn->invoice_id = $salesReturn->invoice_id;
