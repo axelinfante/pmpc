@@ -34,11 +34,15 @@
                                 id="invoice-number">
                         </div>
 
+
                         <div class="col-lg-3 mb-2">
                             <label>{{ _lang('Vendedores') }}</label>
-                            <select class="form-control select2 select-filter" name="vendedor">
+							<select id="vendedor" class="form-control select2"
+									data-placeholder="{{ _lang('Vendedor') }}" 
+									data-close-on-select="false"
+									name="vendedor[]" multiple="multiple">
                                 <option value="">{{ _lang('Vendedores') }}</option>
-                                {{ create_option('users', 'id', 'name', '', ['role_id=' => $rol]) }}
+                                {{ create_option('users', 'id', 'name', '0', ['role_id=' => $rol]) }}
                             </select>
                         </div>
 
@@ -112,7 +116,8 @@
                                     <th>{{ _lang('Fecha de entrega') }}</th>
                                     <th>{{ _lang('Fecha del ultimo pago') }}</th>
                                     <th>{{ _lang('Nro Interno') }}</th>
-                                    <th>{{ _lang('Marca / Modelo') }}</th>
+                                    <th>{{ _lang('Marca') }}</th>
+                                    <th>{{ _lang('Modelo') }}</th>
 									<th style="width: 100px;min-width: 100px" class="text-right">{{ _lang('Pieza') }}</th>
                                     <!--<th>{{ _lang('Productos') }}</th>
                                     <th>{{ _lang('id_Productos') }}</th>-->
@@ -134,6 +139,7 @@
 
                             <tfoot>
                                 <tr>
+                                    <th></th>
                                     <th></th>
                                     <th></th>
                                     <th></th>
@@ -203,7 +209,7 @@
     $('#invoice-table thead tr:eq(1) th').each(function(i) {
         var title = $.trim($(this).text());
 
-        if (i != 0 && i != 16 && i != 3 && i != 4 && i != 5 && i != 7 && i != 13) {
+        if (i != 0 && i != 3 && i != 4 && i != 5 && i != 14 && i != 17) {
             $(this).html(
                 '<input style="width:80px;" type="text" value="" class="form-control filtros" placeholder="Search...' + title + '" />'
             );
@@ -225,7 +231,7 @@
                 }
             });
 
-        } else if (i == 13) {
+        } else if (i == 14) {
             // Filtro Entregado
             $(this).html(
                 '<select style="width:100%;" class="form-control filtro-entregado">' +
@@ -305,9 +311,15 @@
             if ($('input[name=invoice_number]').val() != '') {
                 d.invoice_number = $('input[name=invoice_number]').val();
             }
-            if ($('select[name=vendedor]').val() != '') {
-                d.vendedor = $('select[name=vendedor]').val();
+			
+			let vendedorSeleccionados = $('#vendedor').val();
+            if (vendedorSeleccionados && vendedorSeleccionados.length > 0) {
+                d.vendedor = JSON.stringify(vendedorSeleccionados);
             }
+			
+            /*if ($('select[name=vendedor]').val() != '') {
+                d.vendedor = $('select[name=vendedor]').val();
+            }*/
             if ($('select[name=revendedor]').val() != '') {
                 d.revendedor = $('select[name=revendedor]').val();
             }
@@ -319,6 +331,8 @@
             if (statusSeleccionados && statusSeleccionados.length > 0) {
                 d.status = JSON.stringify(statusSeleccionados);
             }
+			
+			
 
             if ($('input[name=date_range]').val() != '') {
                 d.date_range = $('input[name=date_range]').val();
@@ -339,7 +353,8 @@
         { data: "fecha_entrega", name: "fecha_entrega" },
         { data: "fecha_pago", name: "fecha_pago" },
         { data: "nro_interno", name: "nro_interno" },
-        { data: "marca_modelo", name: "marca_modelo", orderable: false, searchable: false },
+        { data: "marca", name: "marca", orderable: false},
+        { data: "modelo", name: "modelo", orderable: false},
         { data: "pieza", name: "pieza" },
         { data: "vendedor", name: "vendedor" },
         { data: "grand_total", name: "grand_total" },
@@ -440,7 +455,7 @@ $('#allComi').off('change').on('change', function() {
     $('#invoice-table tbody input[name="paidComi[]"]:not(:disabled)').prop('checked', isChecked);
 });
 
-// Sincronizar #allComi si se desmarca una fila individual o si cambia la página de DataTables
+
 $('#invoice-table').on('change', 'tbody input[name="paidComi[]"]', function() {
     let totalHabilitados = $('#invoice-table tbody input[name="paidComi[]"]:not(:disabled)').length;
     let totalMarcados    = $('#invoice-table tbody input[name="paidComi[]"]:not(:disabled):checked').length;
@@ -483,6 +498,35 @@ $('#filtro_status').on('select2:unselect select2:clear', function () {
         }, 50);
     }
 });
+
+$('#vendedor').select2({
+    placeholder: "{{ _lang('Vendedor') }}",
+    closeOnSelect: false,
+    allowClear: true
+});
+
+let vendedorAnterior = JSON.stringify($('#vendedor').val() || []);
+
+$('#vendedor').on('select2:close', function () {
+    let vendedorActual = JSON.stringify($(this).val() || []);
+    if (vendedorActual !== vendedorAnterior) {
+        vendedorAnterior = vendedorActual;
+        invoice_table.draw();
+    }
+});
+
+$('#vendedor').on('select2:unselect select2:clear', function () {
+    if (!$('.select2-container--open').length) {
+        setTimeout(function () {
+            let vendedorActual = JSON.stringify($('#vendedor').val() || []);
+            if (vendedorActual !== vendedorAnterior) {
+                vendedorAnterior = vendedorActual;
+                invoice_table.draw();
+            }
+        }, 50);
+    }
+});
+
 	
 })(jQuery);
 
