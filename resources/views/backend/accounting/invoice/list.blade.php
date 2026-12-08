@@ -268,6 +268,7 @@
     orderCellsTop: true,
     fixedHeader: false,
     lengthChange: true,
+	//stripHtml: false,
     lengthMenu: [[10, 25, 50, 200], [10, 25, 50, 200]],
     dom: '<"row mb-2"<"col-sm-12 col-md-4"l><"col-sm-12 col-md-4 text-center"B><"col-sm-12 col-md-4"f>>rtip',
     language: {
@@ -378,15 +379,47 @@
                 invoice_table.search('').columns().search('').draw();
             }
         },
-        {
+		 {
             extend: 'excelHtml5',
             name: 'excelNativo',
             className: 'd-none',
             title: 'Cotizaciones_' + new Date().toISOString().slice(0, 10),
             exportOptions: {
-                columns: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+                columns: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,16],
+                stripHtml: false,
+                stripNewlines: false,
+                format: {
+                    body: function (data, row, column, node) {
+                        if (!data) return '';
+
+                        // 1. Convertir <br> a salto de línea real (\n)
+                        let texto = String(data).replace(/<br\s*\/?>/gi, '\n');
+
+                        // 2. Limpiar cualquier etiqueta HTML restante conservando los \n
+                        let div = document.createElement('div');
+                        div.innerHTML = texto;
+                        texto = div.textContent || div.innerText || '';
+
+                        return texto.trim();
+                    }
+                }
+            },
+            customize: function (xlsx) {
+                var sheet = xlsx.xl.worksheets['sheet1.xml'];
+                // Activa "Ajustar texto" (Wrap Text) en Excel para que las líneas bajen visualmente
+                $('row c', sheet).attr('s', '55');
             }
         },
+        /*{
+            extend: 'excelHtml5',
+            name: 'excelNativo',
+            className: 'd-none',
+            title: 'Cotizaciones_' + new Date().toISOString().slice(0, 10),
+            exportOptions: {
+                columns: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+				stripNewlines: false 
+            }
+		},*/
         {
             text: '<i class="fa fa-file-excel"></i> Exportar Excel',
             className: 'btn btn-success btn-sm',
