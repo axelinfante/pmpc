@@ -3,9 +3,12 @@
 namespace App;
 
 use Illuminate\Database\Eloquent\Model;
+use OwenIt\Auditing\Auditable;
+use OwenIt\Auditing\Contracts\Auditable as AuditableTable;
 
-class Item extends Model
+class Item extends Model implements AuditableTable
 {
+	 use Auditable;
     /**
      * The table associated with the model.
      *
