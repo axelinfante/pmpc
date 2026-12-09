@@ -52,6 +52,7 @@ class QuotationController extends Controller
      */
 
     public $status;
+    public $autorizados;
     public function __construct()
     {
         date_default_timezone_set(get_company_option('timezone', get_option('timezone', 'Asia/Dhaka')));
@@ -78,10 +79,13 @@ class QuotationController extends Controller
             return $next($request);
         });
 
-        $this->status = [
-            1 => 'Pendiente',
-            2 => 'Procesado'
-        ];
+		$this->status = [
+			''           => 'Pendiente',
+			'Anulado'    => 'Anulado',
+			'Convertido' => 'Convertido',
+		];
+		
+		 $this->autorizados = [1,4,5,6,8,12];
     }
     /**
      * Display a listing of the resource.
@@ -90,7 +94,8 @@ class QuotationController extends Controller
      */
     public function index()
     {
-        return view('backend.accounting.quotation.list');
+		$autorizados = $this->autorizados;
+        return view('backend.accounting.quotation.list', compact('autorizados'));
     }
 
     public function get_table_data()
@@ -98,7 +103,8 @@ class QuotationController extends Controller
 
         $currency = currency();
         //$company_id = company_id();
-		$company_id = empty(session('cia')) ? company_id_arr() : company_id_arr();
+		//$company_id = empty(session('cia')) ? company_id_arr() : company_id_arr();
+	    $company_id = (array) company_id_arr();
 
         $leads = DB::table('leads')
          ->select('id', 'name as contact_name', DB::raw('"leads" as type'))
@@ -109,7 +115,7 @@ class QuotationController extends Controller
             //->whereIn('company_id', $company_id)
             ->union($leads);
 
-        $quotations = Quotation::joinSub($all_contacts, 'all_contacts', function ($join) {
+        $quotations = Quotation::with(['vehiculo'])->joinSub($all_contacts, 'all_contacts', function ($join) {
             $join->on('quotations.related_id', '=', 'all_contacts.id')
                 ->on('quotations.related_to', '=', 'all_contacts.type');
         })
@@ -130,6 +136,25 @@ class QuotationController extends Controller
                 }
                 return '<a href="' . action('LeadController@show', $quotation->related_id) . '" data-title="' . _lang('View Lead Details') . '" class="ajax-modal">' . $quotation->contact_name . ' <span class="text-muted small">(' . _lang('Lead') . ')</span></a>';
             })
+			->addColumn('vehiculo_estado', function ($quotation) {
+				return $quotation->vehiculo?->idEstado ?? null;
+			})
+			 ->addColumn('marca', function ($quotation) {
+				return $quotation->vehiculo->marca_modelo->marca->marca ?? '';
+				})
+			->addColumn('modelo', function ($quotation) {
+				return $quotation->vehiculo->marca_modelo->modelo->modelo ?? '';
+			})
+			->filterColumn('marca', function ($query, $keyword) {
+				$query->whereHas('vehiculo.marca_modelo.marca', function ($sub) use ($keyword) {
+					$sub->where('marca', 'like', "%{$keyword}%");
+				});
+			})
+			->filterColumn('modelo', function ($query, $keyword) {
+				$query->whereHas('vehiculo.marca_modelo.modelo', function ($sub) use ($keyword) {
+					$sub->where('modelo', 'like', "%{$keyword}%");
+				});
+			})
             ->filterColumn('contact_name', function ($query, $keyword) {
                 $sql = "all_contacts.contact_name  like ?";
 
@@ -142,7 +167,7 @@ class QuotationController extends Controller
                 $query->whereRaw($sql, ["%{$keyword}%"]);
 
             })
-			 ->filterColumn('modelo', function ($query, $keyword) {
+			/* ->filterColumn('modelo', function ($query, $keyword) {
 				 $query->orwhereHas('vehiculo.marca_modelo', function ($str) use ($keyword) {
                     $str->whereHas('marca', function ($str) use ($keyword) {
                         $str->where('marca', 'like', "%{$keyword}%");
@@ -151,7 +176,7 @@ class QuotationController extends Controller
                         $str->where('modelo', 'like', "%{$keyword}%");
                     });
                 });
-            })
+            })*/
             ->editColumn('quotation_number', function ($quotation) {
                 return '<a href="' . action('QuotationController@show', $quotation->id) . '">' . $quotation->quotation_number . '</a>';
             })
@@ -172,16 +197,65 @@ class QuotationController extends Controller
                     return "<span class='float-right'>" . decimalPlace($quotation->grand_total, $currency) . "</span>";
                 }
             })->editColumn('status', function ($quotation) {
-                $status = $quotation->status == '0' ? null : $quotation->status;
+				
+				$status = $quotation->status ?? '';
+                    if(!empty($quotation->status)){
+                        $status =  _lang(str_replace('_', ' ', $status));
+                    }
+                return $status;
+				
+				
+				//return _lang($quotation->status ?? '');
+                //$status = $quotation->status == '0' ? null : $quotation->status;
+				//$etiqueta = $this->status[$quotation->quotations_status ?? ''] ?? 'Pendiente';
                 //    if(!empty($quotation->status)){
                 //        $status = $this->status[$quotation->status];
                 //    }
-                return $status;
+                //return $status;
             })
-            ->editColumn('modelo', function ($quotation) {
-				  return ($quotation->vehiculo->marca_modelo->marca->marca ?? '') ." ". ($quotation->vehiculo->marca_modelo->modelo->modelo ?? '');
-            })
-            ->addColumn('action', function ($quotation) {
+			->addColumn('action', function ($quotation) {
+				$estadoReserva = $quotation->quotations_status ?? 'Pendiente';
+				$esCerrada     = in_array($estadoReserva, ['Anulado', 'Convertido']);
+
+				$estadoVehiculo     = $quotation->vehiculo?->idEstado ?? $quotation->vehiculo_estado ?? null;
+				$vehiculoAutorizado = in_array((int) $estadoVehiculo, $this->autorizados);
+
+				$opciones = '<a class="dropdown-item" href="' . action('QuotationController@show', $quotation->id) . '">'
+						  . '<i class="fas fa-eye"></i> ' . _lang('View') . '</a>'
+						  . '<a href="' . route('auditoriaQuoHistorial', $quotation->id) . '" data-title="' . _lang('Historial de Quotations') . '" data-fullscreen="true" class="dropdown-item ajax-modal">'
+						  . '<i class="ti-list"></i> ' . _lang('Historial') . '</a>';
+
+				if (!$esCerrada) {
+					$opciones = '<a class="dropdown-item" href="' . action('QuotationController@edit', $quotation->id) . '">'
+							  . '<i class="fas fa-edit"></i> ' . _lang('Edit') . '</a>'
+							  . $opciones;
+
+					if ($quotation->related_to == 'contacts') {
+						$opciones .= '<a href="' . url('reservas/create_payment/' . $quotation->id) . '" data-title="' . _lang('Make Payment') . '" class="dropdown-item ajax-modal">'
+								   . '<i class="fas fa-credit-card"></i> ' . _lang('Make Payment') . '</a>';
+
+						// Mostrar "Convertir a Venta" solo si el vehículo tiene un idEstado autorizado
+						if ($vehiculoAutorizado) {
+							$opciones .= '<a class="dropdown-item" href="' . action('QuotationController@convert_invoice', $quotation->id) . '">'
+									   . '<i class="fas fa-exchange-alt"></i> ' . _lang('Convertir a Venta') . '</a>';
+						}
+					}
+
+					$opciones .= '<form action="' . action('QuotationController@destroy', $quotation->id) . '" method="post">'
+							   . csrf_field()
+							   . '<input name="_method" type="hidden" value="DELETE">'
+							   . '<button class="button-link btn-remove" type="submit"><i class="fas fa-recycle"></i> ' . _lang('Delete') . '</button>'
+							   . '</form>';
+				}
+
+				return '<div class="dropdown">'
+					 . '<button class="btn btn-primary btn-xs dropdown-toggle" type="button" data-toggle="dropdown">'
+					 . _lang('Action') . '&nbsp;<i class="fas fa-angle-down"></i>'
+					 . '</button>'
+					 . '<div class="dropdown-menu">' . $opciones . '</div>'
+					 . '</div>';
+			})
+ /*           ->addColumn('action', function ($quotation) {
 			//	return $quotation->status;
                 // dd($quotation->id);
 				if (in_array($quotation->status, ['Anulada','Convertida'])) {
@@ -233,14 +307,27 @@ class QuotationController extends Controller
                         . '</div>'
                         . '</div>';
                 }
-            })
+            })*/
 			 ->filterColumn('status', function ($query, $keyword) {
                     if ($keyword != "todos") {
                         $query->where('status', '=', $keyword);
 					}		
                     
                 })
-				
+				->filterColumn('quotations_status', function ($query, $keyword) {
+					if (blank($keyword)) {
+						return;
+					}
+					if ($keyword === 'Pendiente') {
+						$query->where(function ($q) {
+							$q->whereNull('quotations.quotations_status')
+							  ->orWhere('quotations.quotations_status', '')
+							  ->orWhere('quotations.quotations_status', 'Pendiente');
+						});
+					} else {
+						$query->where('quotations.quotations_status', '=', $keyword);
+					}
+				})
 				->filterColumn('quotation_date', function ($query, $keyword) {
 				 $date_range = ($keyword != '') ? explode(" - ", $keyword) : array();
                     if (count($date_range) == 2) {
@@ -248,7 +335,17 @@ class QuotationController extends Controller
                             ->whereDate('quotation_date', '<=', $date_range[1]);
                     }                   
                 })
-				
+			->filterColumn('status', function ($query, $keyword) {
+				$estados = json_decode($keyword, true);
+				if (!is_array($estados)) {
+					$estados = array_filter(explode(',', $keyword));
+				}
+
+				if (empty($estados)) {
+					return;
+				}
+				$query->whereIn('quotations.status', $estados);
+			})
             ->setRowId(function ($invoice) {
                 return "row_" . $invoice->id;
             })
@@ -543,6 +640,171 @@ class QuotationController extends Controller
         }
 
     }
+	
+	
+	 /**
+     * Update the specified resource in storage.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  int  $id
+     * @return \Illuminate\Http\Response
+     */
+   public function update(Request $request, $id)
+{
+    $quotation = Quotation::findOrFail($id);
+
+    $estadoReserva = $quotation->quotations_status ?? 'Pendiente';
+    if (in_array($estadoReserva, ['Anulado', 'Convertido'])) {
+        $mensaje = _lang('No se puede editar una reserva en estado: ') . $estadoReserva;
+
+        return $request->ajax()
+            ? response()->json(['result' => 'error', 'message' => [$mensaje]], 403)
+            : redirect()->route('reservas.index')->with('error', $mensaje);
+    }
+
+    $validator = Validator::make(
+        $request->all(),
+        [
+            'quotation_number' => 'required|max:191',
+            'related_to'       => 'required',
+            'client_id'        => 'required_if:related_to,contacts,customer',
+            'lead_id'          => 'required_if:related_to,lead',
+            'quotation_date'   => 'required',
+            'product_id'       => 'required|array|min:1',
+            'template'         => 'required',
+        ],
+        [
+            'product_id.required' => _lang('You must select at least one product or service'),
+        ]
+    );
+
+    $validator->after(function ($validator) use ($request) {
+        $combinaciones = [];
+        $productos     = $request->input('product_id', []);
+        $autos         = $request->input('autos', []);
+
+        foreach ($productos as $i => $itemId) {
+            $carId = $autos[$i] ?? 'sin_auto';
+            $clave = "{$itemId}_{$carId}";
+
+            if (isset($combinaciones[$clave])) {
+                $validator->errors()->add("product_id.{$i}", _lang('No puede repetir el mismo ítem para el mismo vehículo.'));
+                break;
+            }
+            $combinaciones[$clave] = true;
+        }
+    });
+
+    if ($validator->fails()) {
+        return $request->ajax()
+            ? response()->json(['result' => 'error', 'message' => $validator->errors()->all()])
+            : redirect()->route('reservas.edit', $id)->withErrors($validator)->withInput();
+    }
+
+    DB::transaction(function () use ($request, $quotation) {
+        $company_id      = $quotation->company_id;
+        $previous_amount = $quotation->grand_total;
+
+        $quotation->quotation_number = $request->input('quotation_number');
+        $quotation->quotation_date   = $request->input('quotation_date');
+        $quotation->template         = $request->input('template');
+        $quotation->grand_total      = (float) $request->product_total + (float) $request->tax_total;
+        $quotation->tax_total        = $request->input('tax_total');
+        $quotation->note             = $request->input('note');
+        $quotation->desarmar         = $request->input('desarmar');
+        $quotation->fecha_entrega    = $request->input('fecha_entrega');
+        $quotation->retiro           = $request->input('retiro');
+        $quotation->entregado_a      = $request->input('entregado_a');
+        $quotation->entregado_por    = $request->input('entregado_por');
+
+        if ($quotation->related_to == 'contacts') {
+            $quotation->related_id = $request->input('client_id');
+            if ($previous_amount != $quotation->grand_total && $quotation->client) {
+                $quotation->converted_total = convert_currency(base_currency(), $quotation->client->currency, $quotation->grand_total);
+            }
+        } else {
+            $quotation->related_id = $request->input('lead_id');
+            if ($previous_amount != $quotation->grand_total && $quotation->lead) {
+                $quotation->converted_total = convert_currency(base_currency(), $quotation->lead->currency, $quotation->grand_total);
+            }
+        }
+
+        if ($request->filled('status')) {
+            $quotation->status = $request->input('status');
+        }
+
+        if ($request->filled('quotations_status')) {
+            $quotation->quotations_status = $request->input('quotations_status');
+        }
+
+        if ($request->filled('vendedor')) {
+            $quotation->user_id = $request->input('vendedor');
+        }
+
+        $quotation->save();
+
+        QuotationItemTax::where('quotation_id', $quotation->id)->delete();
+        QuotationItem::where('quotation_id', $quotation->id)->delete();
+
+        $taxes         = Tax::where('company_id', $company_id)->get()->keyBy('id');
+        $impuestosBulk = [];
+        $now           = now();
+
+        foreach ($request->product_id as $i => $itemId) {
+            $quotationItem = QuotationItem::create([
+                'quotation_id' => $quotation->id,
+                'item_id'      => $itemId,
+                'description'  => $request->product_description[$i] ?? '',
+                'quantity'     => $request->quantity[$i] ?? 1,
+                'unit_cost'    => $request->unit_cost[$i] ?? 0,
+                'discount'     => $request->discount[$i] ?? 0,
+                'tax_amount'   => $request->product_tax[$i] ?? 0,
+                'sub_total'    => $request->sub_total[$i] ?? 0,
+                'idCar'        => $request->autos[$i] ?? null,
+            ]);
+
+            if (!empty($request->tax[$itemId])) {
+                foreach ($request->tax[$itemId] as $taxId) {
+                    $tax = $taxes->get($taxId);
+                    if (!$tax) {
+                        continue;
+                    }
+
+                    $taxType = $tax->type == 'percent' ? '%' : '';
+                    $amount  = $tax->type == 'percent'
+                        ? ($quotationItem->sub_total / 100) * $tax->rate
+                        : $tax->rate;
+
+                    $impuestosBulk[] = [
+                        'quotation_id'      => $quotation->id,
+                        'quotation_item_id' => $quotationItem->id,
+                        'tax_id'            => $tax->id,
+                        'name'              => "{$tax->tax_name} @ {$tax->rate}{$taxType}",
+                        'amount'            => $amount,
+                        'company_id'        => $company_id,
+                        'created_at'        => $now,
+                        'updated_at'        => $now,
+                    ];
+                }
+            }
+        }
+
+        if (!empty($impuestosBulk)) {
+            QuotationItemTax::insert($impuestosBulk);
+        }
+    });
+
+    return $request->ajax()
+        ? response()->json([
+            'result'  => 'success',
+            'action'  => 'update',
+            'message' => _lang('Quotation updated sucessfully'),
+            'data'    => $quotation->fresh(),
+        ])
+        : redirect('reservas/' . $quotation->id)->with('success', _lang('Quotation updated sucessfully'));
+}
+
+	
 
     /**
      * Update the specified resource in storage.
@@ -551,7 +813,7 @@ class QuotationController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
-    public function update(Request $request, $id)
+    public function update_old(Request $request, $id)
     {
         $validator = Validator::make(
             $request->all(),
