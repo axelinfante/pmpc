@@ -16,7 +16,7 @@
 					                <ul></ul>
 				            </div>
                             </div>
-<div class="col-md-12">
+							{{--<div class="col-md-12">
                                 <div class="form-group">
                                     <label class="control-label">{{ _lang('Nº interno') }}</label>
                                     <select id="nro_interno" name="nro_interno" required class="form-control select2">
@@ -27,21 +27,29 @@
                                     </select>
                                 </div>
                             </div>
+							--}}
+							
+
+							<div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label">{{ _lang('Nº interno') }}</label>
+									<select class="form-control" name="nro_interno" id="nro_interno" required>
+									</select>
+									
+                                </div>
+                            </div>
+
+
+
+
 
                             <div class="col-md-12">
                                 <div class="form-group">
 								<!--<a id="productLink" href="{{ route('item.create') }}" class="select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a>-->
 						<label class="control-label">{{ _lang('Producto en vehiculo') }}</label>
-                                    <label class="control-label">Productos (Listado Predefinido)</label>
+                                    <label class="control-label">Productos</label>
 									<select id="item_id" required name="item_id" class="form-control select2" style="width: 100%;">
 							</select>
-                            <!--        <select id="item_id" name="item_id" required class="form-control select2">
-                                        <option value="">Seleccionar</option>
-                                         @forelse ($items as $item)
-                                            <option value="{{ $item->id }}">{{ $item->item_name }}</option>
-                                            @empty
-                                        @endforelse
-                                    </select>-->
                                 </div>
                             </div>
 							
@@ -72,14 +80,7 @@
                                         value="{{ old('ubicacion') }}">
                                 </div>
                             </div>
-
-                            {{-- <div class="col-md-12">
-					<div class="form-group">
-					  <label class="control-label">{{ _lang('Product Name') }}</label>						
-					  <input type="text" class="form-control" name="item_name" value="{{ old('item_name') }}" required>
-					</div>
-				  </div> --}}
-
+                         
                             <div class="col-md-12">
                                 <div class="form-group">
                                     <label class="control-label">{{ _lang('Company') }}</label>
@@ -139,21 +140,6 @@
                                 </select>
                             </div>
 
-                            {{-- <div class="col-md-6"> --}}
-                            {{-- <div class="form-group"> --}}
-                            {{-- <a href="{{ route('vehiculo.create') }}" data-reload="false" data-title="{{ _lang('Add Supplier') --}}
-                            {{-- }}" --}}
-                            {{-- class="ajax-modal-2 select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a> --}}
-
-                            {{-- <label class="control-label">{{ _lang('Vehiculo') }}</label> --}}
-                            {{-- <select class="form-control select2-ajax" data-value="cars.id" data-display="marcas.marca" --}}
-                            {{-- data-display2="modelos.modelo" data-display3="siniestro" --}}
-                            {{-- data-table="cars" --}}
-                            {{-- data-where="8" name="car_id"> --}}
-                            {{-- <option value="">{{ _lang('- Select Car -') }}</option> --}}
-                            {{-- </select> --}}
-                            {{-- </div> --}}
-                            {{-- </div> --}}
 
                             <div class="col-md-6">
                                 <div class="form-group">
@@ -200,29 +186,6 @@
                                 </div>
                             </div>
 
-                            {{-- <div class="col-md-6"> --}}
-                            {{-- <div class="form-group"> --}}
-                            {{-- <a href="{{ route('product_units.create') }}" data-reload="false" data-title="{{ _lang('Add Product Unit') }}" class="ajax-modal-2 select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a> --}}
-                            {{-- <label class="control-label">{{ _lang('Product Unit') }}</label> --}}
-                            {{-- <select class="form-control select2-ajax" data-value="unit_name" data-display="unit_name" data-table="product_units" data-where="1" name="product_unit" required> --}}
-                            {{-- <option value="">{{ _lang('- Select Product Unit -') }}</option> --}}
-                            {{-- </select> --}}
-                            {{-- </div> --}}
-                            {{-- </div> --}}
-
-                            {{-- <div class="col-md-6">
-					<div class="form-group">
-						<a href="{{ route('categorias.create') }}" data-reload="false" data-title="{{ _lang
-                                        ('Crear Categoria')
-				}}" class="ajax-modal-2 select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a>
-						<label class="control-label">{{ _lang('Color') }}</label>
-						<select multiple class="form-control select2-ajax" data-value="id" data-display="nombre"
-								data-table="categorias" data-where="" name="categoria[]" id="categoria">
-							<option value="">{{ _lang('Select One') }}</option>
-
-						</select>
-					</div>
-				</div> --}}
 
                             <div class="col-md-12">
                                 <div class="form-group">
@@ -230,15 +193,6 @@
                                     <textarea class="form-control" name="description">{{ old('description') }}</textarea>
                                 </div>
                             </div>
-
-                            <!--<div class="col-md py-4">
-                                <div class="form-check">
-                
-                                    <input type="checkbox" id="mercado_libre" name="mercado_libre" class="form-check-input" value="1">
-                                    <label class="form-check-label" for="mercado_libre">PUBLICADA EN MERCADO LIBRE</label>
-                
-                                </div>
-                            </div>-->
 							
 							<div class="col-md-6 py-4">
                                     <div class="form-group">
@@ -252,12 +206,6 @@
                                         </div>
                                     </div>
                              </div>
-
-                           <!-- <div class="col-md-12 mb-3">
-                                <label class="control-label">{{ _lang('Fotos') }}</label>
-                                <input type="file" class="form-control" id="imagen[]" name="imagen[]"
-                                    multiple="">
-                            </div>-->
 							
 							<div class="col-md-12">
 									<x-dropzone-input 
@@ -852,7 +800,7 @@ $('#miFormulario').submit(function(e) {
                 }
             });
 			
-	$('#item_id').select2({
+	/*$('#item_id').select2({
 				placeholder: 'Buscar ...',
 				allowClear: true,
 				width: '100%',
@@ -872,7 +820,69 @@ $('#miFormulario').submit(function(e) {
                 };
 			}
 		},
+});*/
+
+$('#item_id').select2({
+    placeholder: 'Seleccione o busque un ítem...',
+    minimumInputLength: 0,
+    ajax: {
+        url: '{{ url("ajax/post_table_data") }}',
+        type: 'POST',
+        dataType: 'json',
+        delay: 500,
+        headers: {
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+        },
+        data: function (params) {
+            return {
+                tipo: 'items_productos',
+                q: params.term || '',
+                menu: 'todos',
+				nro_interno:  nro_interno.val()
+            };
+        },
+        processResults: function (data) {
+            return { results: data.results };
+        }
+    }
 });
+
+
+$('#nro_interno').select2({
+    placeholder: 'Seleccione o busque por número interno...',
+    minimumInputLength: 0, // Permite cargar los 30 primeros sin escribir nada
+    ajax: {
+        url: '{{ url("ajax/post_table_data") }}',
+        type: 'POST',
+        dataType: 'json',
+        delay: 500,
+        headers: {
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+        },
+        data: function (params) {
+            return {
+                tipo: 'interno',
+                q: params.term || '' // Si no escribe nada, envía vacío
+            };
+        },
+        processResults: function (data) {
+            return { results: data.results };
+        }
+    },
+     templateSelection: function (data) {
+        if (data.element) {
+            const ignoredKeys = ['id', 'text', 'selected', 'disabled', 'element', '_resultId', 'title'];
+            Object.keys(data).forEach(function (key) {
+                if (!ignoredKeys.includes(key) && data[key] !== null && data[key] !== undefined) {
+                    $(data.element).attr('data-' + key, data[key]);
+                }
+            });
+        }
+        return data.text;
+    }
+});
+
+									   
 
  })
     </script>

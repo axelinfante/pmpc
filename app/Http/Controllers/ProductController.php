@@ -49,7 +49,10 @@ class ProductController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-
+	private const EXCLUDED_CAR_IDS   = Cars::EXCLUDED_CAR_IDS;
+    private const AUTHORIZED_TIPO_CARS    = Cars::AUTHORIZED_TIPO_CARS;
+    private const DISABLED_TIPO_CARS = Cars::DISABLED_TIPO_CARS;
+	
     public function index(Request $request)
     {
 		$lugar_entregas = Lugar_entregas::all();
@@ -887,7 +890,55 @@ class ProductController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function create(Request $request)
+	 public function create(Request $request)
+    {
+        $idCar = $request->get('idCar', false);
+        $predefinido = $request->get('predefinido', false);
+        $modalInStock = $request->get('modalInStock', false);
+
+
+        $comp = Company::all();
+        $cias = $comp;
+        $auto = Cars::where('id', $idCar)->with('marca_modelo')->first();
+        //$cars = Cars::All()->whereIn('company_id', $company_id);
+
+        $company_id =  (auth()->user()->id==2) ? company_id_arr() : company_id();//empty(session('cia')) ? company_id_arr() : company_id_arr();
+//        $company_id = empty(session('cia')) ? company_id_arr() : company_id_arr();
+    //    $nro_interno_datos = Cars::All()->whereIn('company_id', $company_id);
+    	
+
+		$nro_interno_datos = Cars::whereNotIn('id', self::EXCLUDED_CAR_IDS)
+			->whereIn('idEstado', self::AUTHORIZED_TIPO_CARS)
+            ->whereIn('company_id', $company_id)
+            ->get();
+		
+        $items = Item::where('activo', "Si")->orderBy('item_name', 'ASC')->get();
+
+        $cars = Cars::All()->whereIn('company_id', $company_id);
+
+        $interno = $this->get_last_interno();
+
+        if ($predefinido) {
+            return view('backend.accounting.product.createPredefinidos', compact('nro_interno_datos'));
+        }
+
+        if ($modalInStock) {
+            return view('backend.accounting.product.modal.createMo', compact('interno', 'cias', 'cars', 'items','company_id'));
+        }
+
+
+        if (!$request->ajax()) {
+            //return view('backend.accounting.product.create', compact('interno', 'cias', 'nro_interno_datos', 'items'));
+            return view('backend.accounting.product.create', compact('cias'));
+        } else {
+            return view(
+                'backend.accounting.product.modal.create',
+                compact('auto')
+            );
+        }
+    }
+	
+    public function create_old(Request $request)
     {
         $idCar = $request->get('idCar', false);
         $predefinido = $request->get('predefinido', false);

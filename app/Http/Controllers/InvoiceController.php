@@ -71,7 +71,8 @@ class InvoiceController extends Controller
      */
 
     public $status;
-	private const EXCLUDED_CAR_IDS = ['11156', '11628'];
+	//private const EXCLUDED_CAR_IDS = ['11156', '11628'];
+	private const EXCLUDED_CAR_IDS = Cars::EXCLUDED_CAR_IDS;
 	
     public function __construct()
     {
