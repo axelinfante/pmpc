@@ -13,7 +13,8 @@
 			<div class="alert alert-danger print-error-msg col-md-12" style="display:none">
 					<ul></ul>
 			</div>
-			<div class="col-md-12">
+			
+			{{--<div class="col-md-12">
 			 <div class="form-group">
                                     <label class="control-label">{{ _lang('Nº interno') }}</label>
                                     <select id="nro_interno" name="nro_interno" required class="form-control select2">
@@ -24,7 +25,18 @@
                                     </select>
 				<span id="badge_estado_vehiculo" class="badge d-none" style="font-size: 90%; padding: 5px 10px;"></span>
               </div>
-			  </div>
+			</div>--}}
+			
+			<div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label">{{ _lang('Nº interno') }}</label>
+									<select class="form-control" name="nro_interno" id="nro_interno" required>
+									</select>
+									
+                                </div>
+                            </div>
+			
+			
 			    <div class="col-md-12">
                                 <div class="form-group">
                                   <label class="control-label">Tipo Movimiento</label>
@@ -529,6 +541,45 @@ $(document).ready(function() {
 
     return false;
 });
+
+
+
+
+$('#nro_interno').select2({
+    placeholder: 'Seleccione o busque por número interno...',
+    minimumInputLength: 0, // Permite cargar los 30 primeros sin escribir nada
+    ajax: {
+        url: '{{ url("ajax/post_table_data") }}',
+        type: 'POST',
+        dataType: 'json',
+        delay: 500,
+        headers: {
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+        },
+        data: function (params) {
+            return {
+                tipo: 'interno',
+                q: params.term || '' // Si no escribe nada, envía vacío
+            };
+        },
+        processResults: function (data) {
+            return { results: data.results };
+        }
+    },
+     templateSelection: function (data) {
+        if (data.element) {
+            const ignoredKeys = ['id', 'text', 'selected', 'disabled', 'element', '_resultId', 'title'];
+            Object.keys(data).forEach(function (key) {
+                if (!ignoredKeys.includes(key) && data[key] !== null && data[key] !== undefined) {
+                    $(data.element).attr('data-' + key, data[key]);
+                }
+            });
+        }
+        return data.text;
+    }
+});
+
+
 
 		}); 
 			   

@@ -1375,6 +1375,7 @@ Route::post("install/finish", "Install\InstallController@final_touch");
 
 //Ajax Select2 Controller
 Route::get("ajax/get_table_data", "Select2Controller@get_table_data");
+Route::post("ajax/post_table_data", "Select2Controller@post_table_data")->name("ajax.select2.post");
 
 //Show Notification
 Route::get("notification/{id}", "NotificationController@show")->middleware(

@@ -275,7 +275,6 @@ $(document).on('change', '#product,#service', function() {
 	    }
 		
            var product_price = parseFloat(0);
-           var product_price = parseFloat(0);
 		   
 		     //Tax Value calculation
 	            var unit_cost = product_price;

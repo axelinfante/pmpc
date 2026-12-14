@@ -71,7 +71,7 @@ class InvoiceController extends Controller
      */
 
     public $status;
-	private const EXCLUDED_CAR_IDS = ['11156', '11628'];
+	private const EXCLUDED_CAR_IDS = Cars::EXCLUDED_CAR_IDS;
 	
     public function __construct()
     {
@@ -2571,107 +2571,7 @@ $validator = Validator::make($request->all(), [
     }
 
   
- public function orden_desarme_old($q, $desarme = true, $prioridad = 'normal')
-    {
-
-
-        $products = InvoiceItem::where('invoice_id', $q->id)->get();
-        foreach ($products as $product):
-
-			if ($desarme == true){ // $invoice->desarmar = 0; true
-				 $orden_despacho = new OrdenDespacho();
-                $company = '';
-
-                if ($product->product->company_id == 1) {
-                    $company = 'PM-';
-                } else if ($product->product->company_id == 2) {
-                    $company = 'PC-';
-                }
-                $orden_despacho->invoice_id = $q->id;
-                $orden_despacho->invoiceitem_id = $product->id;
-                $orden_despacho->description = $product->description;
-                $orden_despacho->quantity = $product->quantity;
-                $orden_despacho->company_id = $product->company_id;
-                $orden_despacho->estatus = 'pendiente';
-                $orden_despacho->save();
-			}else{ // pasa a desarme
-			
-			   // La pieza q se vende desde “ vehículos” 
-					if (!is_null($product->idCar) && $product->idCar > 0) {
-					$car = Cars::where('id', $product->idCar)->first();
-					if ($car->idEstado != 11) { // si el estado es diferente a no apto no autorizado para a desarme
-						$orden_desarme = new Orden_desarme();
-						$company = '';
-
-						if ($product->product->company_id == 1) {
-							$company = 'PM-';
-						} else if ($product->product->company_id == 2) {
-							$company = 'PC-';
-						}
-
-						$orden_desarme->id_venta = $q->id;
-						$orden_desarme->fecha_venta = $q->invoice_date;
-
-						//            dd($product);
-						$orden_desarme->idCar = $product->idCar ?? null;
-						$orden_desarme->prioridad = $prioridad;
-
-						$orden_desarme->interno = $company . ($product->idCar ?? $product->product->nro_interno);
-
-						$prodMarca = Product::where('id', $product->product_id)->first();
-
-						$orden_desarme->marca_modelo = $prodMarca->marca_modelo;
-						$orden_desarme->pieza = $product->product_id;
-
-						$orden_desarme->procesar = 1;
-
-						$operario = User::wherehas('role', function ($q) {
-							$q->where('name', 'Operario');
-						})->where('company_id', $product->product->company_id)->first();
-
-						$orden_desarme->idCadete_operario =  $operario->id;
-
-						$orden_desarme->save();
-
-						// enviar notificacion al operario de creada una orden
-						Notification::send($operario, new OrdenCreated($orden_desarme));
-                }
-            } else {
-                // es una pieza desarmada en stock pasa a despacho
-                //Si la cotización se hace desde “piezas” es q esta desarmada. Pasa directo a embalaje y despacho
-
-                $orden_despacho = new OrdenDespacho();
-                $company = '';
-
-                if ($product->product->company_id == 1) {
-                    $company = 'PM-';
-                } else if ($product->product->company_id == 2) {
-                    $company = 'PC-';
-                }
-
-                $orden_despacho->invoice_id = $q->id;
-                $orden_despacho->invoiceitem_id = $product->id;
-                $orden_despacho->description = $product->description;
-                $orden_despacho->quantity = $product->quantity;
-                $orden_despacho->company_id = $product->company_id;
-                $orden_despacho->estatus = 'pendiente';
-                $orden_despacho->save();
-            }
-			
-				
-				
-				
-				
-			}
-
-
-
-         
-        endforeach;
-    }
-
-
-    public function create_comision($idVenta)
+     public function create_comision($idVenta)
     {
         $data['invoice'] = Invoice::find($idVenta);
         $data['comision'] = Comision::where('id_venta', $idVenta)->where('id_vendedor', $data['invoice']->user_id)->first();
@@ -3122,412 +3022,7 @@ $validator = Validator::make($request->all(), [
         return view('backend.accounting.invoice.listVendedor', $data);
     }
 
-    /* public function get_table_autos_buscador_old(Request $request)
-    {
-        $company_id = empty(session('cia')) ? company_id_arr() : company_id_arr();
-        // $user_type = Auth::user()->user_type;
-        // $datos = $this->datos();
-        $cars = Cars::select('cars.*')->with(['marca_modelo', 'provincias', 'estado', 'pieza_ausente']);
-
-        //->orderBy("projects.id","desc");
-
-        //dd($cars);
-        return Datatables::eloquent($cars)
-            //
-
-
-            ->filterColumn('aseguradora', function ($query, $keyword) {
-                $sql = "CONCAT(users.first_name,'-',users.last_name)  like ?";
-                $query->orwhereHas('aseguradora', function ($str) use ($keyword) {
-                    $str->where('nombre', 'like', "%{$keyword}%");
-                });
-            })
-
-            ->filterColumn('estado', function ($query, $keyword) {
-                // $sql = "CONCAT(users.first_name,'-',users.last_name)  like ?";
-                $query->orwhereHas('estado', function ($str) use ($keyword) {
-                    $str->where('estado', 'like', "{$keyword}%");
-                });
-            })
-
-
-            ->filterColumn('localidad', function ($query, $keyword) {
-                // $sql = "CONCAT(users.first_name,'-',users.last_name)  like ?";
-                $query->orwhereHas('lugar_entrega', function ($str) use ($keyword) {
-                    $str->where('nombre', 'like', "{$keyword}%");
-                });
-            })
-
-            ->filterColumn('marca_modelo', function ($query, $keyword) {
-                $sql = "CONCAT(users.first_name,'-',users.last_name)  like ?";
-                $query->orwhereHas('marca_modelo', function ($str) use ($keyword) {
-
-
-
-                    $str->whereHas('marca', function ($str) use ($keyword) {
-                        $str->where('marca', 'like', "%{$keyword}%");
-                    });
-
-                    $str->orwhereHas('modelo', function ($str) use ($keyword) {
-                        $str->where('modelo', 'like', "%{$keyword}%");
-                    });
-                });
-            })
-            ->editColumn('id', function ($car) {
-
-                if ($car->company_id == 1) {
-                    $in = 'PM-';
-                } else if ($car->company_id == 2) {
-                    $in = 'PC-';
-                }
-
-                return '<a href="' . action('VehiculoController@show', $car->id) . '">' . $in . $car->id . '</a>';
-            })
-            ->editColumn('motor_en_marcha', function ($car) {
-
-
-
-                return !empty($car->motor_en_marcha) ? 'ok' : '';
-            })
-
-
-
-            ->editColumn('marca_modelo', function ($car) {
-
-                return ($car->marca_modelo->marca->marca ?? '') . ' ' . ($car->marca_modelo->modelo->modelo ?? '');
-            })
-            ->editColumn('motor_nro', function ($car) {
-                return $car->motor_nro;
-            })
-            ->editColumn('tipo_baja', function ($car) {
-                return $this->tipoBaja[$car->tipo_baja] ?? null;
-            })
-
-            ->editColumn('localidad', function ($car) {
-                return $car->lugar_entrega->nombre ?? null;
-            })
-
-            ->editColumn('estado', function ($car) {
-
-
-                return $car->estado->estado ?? null;
-            })
-
-            ->editColumn('fecha_confirmacion_contacto', function ($car) {
-                $date_format = get_company_option('date_format', 'Y-m-d');
-
-                return isset($car->fecha_confirmacion_contacto) ? date($date_format, strtotime($car->fecha_confirmacion_contacto)) : null;
-                //return $car->fecha_entrega_asegurado_cia ?? null;
-            })
-
-            ->addColumn('pieza_no_disponible', function ($car) {
-                $piezas = $car->pieza_ausente;
-
-                $html = '';
-                if (!empty($piezas)) {
-                    foreach ($piezas as $pieza) {
-                        $html .= $pieza->name . '<br>';
-                    }
-                }
-
-                return $html;
-            })
-
-            ->addColumn('pieza_vendidas', function ($car) {
-                $html = '';
-
-                $vend = Product::where('car_id', $car->id)->where('stock', 0)->where('car_id', null)->get();
-                if (isset($vend)) {
-                    foreach ($vend as $pieza) {
-                        $html .= $pieza->item->item_name . '<br>';
-                    }
-                }
-
-                $q = Quotation::where('car_id', $car->id)->with('quotation_items')
-                    ->first();
-
-                if (isset($q->quotation_items)) {
-                    // dd($q);
-                    // $piezasEnCotizacion[$v->id] = $q->quotation_items;
-                    //                 foreach($q->quotation_items as $it) {
-                    //
-                    //                 }
-                    foreach ($q->quotation_items as $pieza) {
-                        $html .= $pieza->product->item->item_name . '<br>';
-                    }
-                }
-
-                return $html;
-            })
-
-            ->addColumn('action', function ($car) {
-                if ($car->company_id == 1) {
-                    $in = 'PM-';
-                } else if ($car->company_id == 2) {
-                    $in = 'PC-';
-                }
-                // $filemanager = FileManager::where('name', $in . $car->id)->first();
-                $enlace = '';
-
-                // if (!empty($filemanager)) {
-                //     $enlace = '<a class="btn btn-xs" target="_blank" href="' . url(
-                //         'file_manager/directory/' . encrypt($filemanager->id)
-                //     ) . '"><i class="far fa-folder"></i></a>';
-                // }
-                $a = '<a href="' . action("VehiculoController@show", $car->id) . '" class="btn btn-primary
-                btn-xs ajax-modal" data-title=" Multimedia"><i class="ti-eye"></i></a>
-                ';
-
-                if ($car->idEstado == 5 || $car->idEstado == 6 || $car->idEstado == 1) {
-                    $a .= '<a href="' . action("InvoiceController@create", ["idCar" => $car->id]) . '" class="btn
-                    btn-primary
-                btn-xs " target="_blank" data-title=" ' . _lang('Venta') . '"><i class="ti-shopping-cart-full"></i></a>';
-                } elseif ($car->idEstado != 1) {
-                    $a .= '<a href="' . action('QuotationController@create', ['idCar' => $car->id]) . '" class="btn
-                    btn-warning
-                btn-xs " target="_blank" data-title=" ' . _lang('Reserva') . '"><i class="ti-briefcase"></i></a>';
-                }
-
-                return $a;
-            })
-            ->setRowId(function ($car) {
-                return "row_" . $car->id;
-            })
-            ->rawColumns(['action', 'pieza_no_disponible', 'pieza_vendidas', 'estado', 'members.name', 'status', 'id'])
-            ->make(true);
-    }
-
-    public function get_table_piezas_buscador_old(Request $request)
-    {
-        $company_id = empty(session('cia')) ? company_id_arr() : company_id_arr();
-        // $user_type = Auth::user()->user_type;
-        // $datos = $this->datos();
-        $products = Product::select('products.*')->with(['marcaModelo', 'item'])->where('stock', 1)->where('car_id', null);
-        // $items = Item::with('product')->wherehas('product', function ($string) use ($marca, $modelo) {
-        // //     $string->where('stock', 1);
-        // //     $string->where('car_id', null);
-        // // });
-        //->orderBy("projects.id","desc");
-
-        //dd($cars);
-        return Datatables::eloquent($products)
-            //
-            ->filter(function ($query) use ($request) {
-                if ($request->has('search') && !empty($request->search['value'])) {
-                    $keyword = $request->search['value'];
-                    $query->where(function ($q) use ($keyword) {
-                        $q->where('id', 'like', "%{$keyword}%")
-                            ->orWhere('nro_interno', 'like', "%{$keyword}%")
-
-                            ->orWhereHas('marcaModelo.marca', function ($subQuery) use ($keyword) {
-                                $subQuery->where('marca', 'like', "%{$keyword}%");
-                            })
-                            ->orWhereHas('marcaModelo.modelo', function ($subQuery) use ($keyword) {
-                                $subQuery->where('modelo', 'like', "%{$keyword}%");
-                            })
-                            ->orWhereHas('deposito', function ($subQuery) use ($keyword) {
-                                $subQuery->where('nombre', 'like', "%{$keyword}%");
-                            })
-                            ->orWhereHas('item', function ($subQuery) use ($keyword) {
-                                $subQuery->where('item_name', 'like', "%{$keyword}%");
-                            })
-
-                            ->orWhere('nro_motor', 'like', "%{$keyword}%")
-                            ->orWhere('nro_oblea', 'like', "%{$keyword}%")
-                            ->orWhere('ubicacion', 'like', "%{$keyword}%");
-                    });
-                }
-            })
-
-
-            ->filterColumn('deposito', function ($query, $keyword) {
-                $query->orwhereHas('deposito', function ($str) use ($keyword) {
-                    $str->where('nombre', 'like', "%{$keyword}%");
-                });
-            })
-
-            ->filterColumn('color', function ($query, $keyword) {
-                $query->orwhereHas('category', function ($str) use ($keyword) {
-                    $str->whereHas('categoria', function ($str) use ($keyword) {
-                        $str->where('nombre', 'like', "%{$keyword}%");
-                    });
-                });
-            })
-            ->filterColumn('product', function ($query, $keyword) {
-                $query->orwhereHas('item', function ($str) use ($keyword) {
-                    $str->where('item_name', 'like', "%{$keyword}%");
-                });
-            })
-
-            // ->filterColumn('estado', function ($query, $keyword) {
-            //     // $sql = "CONCAT(users.first_name,'-',users.last_name)  like ?";
-            //     $query->orwhereHas('estado', function ($str) use ($keyword) {
-            //         $str->where('estado', 'like', "%{$keyword}%");
-            //     });
-            // })
-
-            ->filterColumn('marca_modelo', function ($query, $keyword) {
-                $sql = "CONCAT(users.first_name,'-',users.last_name)  like ?";
-                $query->orwhereHas('marcaModelo', function ($str) use ($keyword) {
-
-
-
-                    $str->whereHas('marca', function ($str) use ($keyword) {
-                        $str->where('marca', 'like', "%{$keyword}%");
-                    });
-
-                    $str->orwhereHas('modelo', function ($str) use ($keyword) {
-                        $str->where('modelo', 'like', "%{$keyword}%");
-                    });
-                });
-            })
-
-
-            // ->filter(function ($query) use ($request) {
-
-
-
-
-            //     if ($request->has('marcaInput')) {
-            //         $query->whereHas('marcaModelo', function ($string) use ($request) {
-            //             // $string->where('idMarca', $request->post('marca'));
-
-            //             $string->whereHas('marca', function ($string) use ($request) {
-            //                 $string->where('marca', 'like', '%' . $request->post('marcaInput') . '%');
-
-            //                 // dd($request->post('marca'));
-
-            //             });
-            //         });
-            //     }
-
-            //     if ($request->has('modeloInput')) {
-            //         $query->whereHas('marcaModelo', function ($string) use ($request) {
-            //             // $string->where('idMarca', $request->post('marca'));
-
-            //             $string->whereHas('modelo', function ($string) use ($request) {
-            //                 $string->where('modelo', 'like', '%' . $request->post('modeloInput') . '%');
-
-            //                 // dd($request->post('marca'));
-
-            //             });
-            //         });
-            //     }
-
-            //     if ($request->has('marca') && $request->has('modelo')) {
-            //         $query->wherehas('marcaModelo', function ($string) use ($request) {
-            //             $string->where('idMarca', $request->post('marca'));
-            //             $string->Where('idModelo', $request->post('modelo'));
-            //         });
-            //     } else if ($request->has('marca')) {
-            //         $query->whereHas('marcaModelo', function ($string) use ($request) {
-            //             $string->where('idMarca', $request->post('marca'));
-
-            //             // dd($request->post('marca'));
-
-            //         });
-            //     } else if ($request->has('modelo')) {
-            //         $query->whereHas('marcaModelo', function ($string) use ($request) {
-            //             $string->Where('idModelo', $request->post('modelo'));
-            //         });
-            //     }
-
-
-
-            //     if ($request->has('pieza')) {
-            //         $query->where('stock', 1)->wherehas('item', function ($string) use ($request) {
-            //             // $string->where('stock', 1);
-            //             $string->where('item_name', 'like', '%' . $request->post('pieza') . '%');
-            //         });
-            //     }
-
-            //     if ($request->has('motor')) {
-            //         $query->where('nro_motor', 'like', '%' . $request->post('motor') . '%');
-            //     }
-
-            //     if ($request->has('car_id')) {
-            //         $query->where('car_id', $request->post('car_id'));
-            //     }
-            // })
-
-
-
-
-            ->editColumn('id', function ($car) {
-
-                if ($car->company_id == 1) {
-                    $in = 'PM-';
-                } else if ($car->company_id == 2) {
-                    $in = 'PC-';
-                }
-
-                return $in . $car->id;
-            })
-            ->editColumn('nro_interno', function ($car) {
-
-
-
-                return $car->nro_interno;
-            })
-
-
-
-            ->editColumn('marca_modelo', function ($car) {
-
-                return ($car->marcaModelo->marca->marca ?? '') . ' ' . ($car->marcaModelo->modelo->modelo ?? '');
-            })
-            ->editColumn('motor', function ($car) {
-                return $car->nro_motor;
-            })
-            ->editColumn('product', function ($car) {
-                return $car->item->item_name;
-            })
-
-            ->editColumn('nro_oblea', function ($car) {
-
-
-                return $car->nro_oblea;
-            })
-
-            ->editColumn('deposito', function ($car) {
-                // dd($car->deposito);
-
-                return $car->deposito->nombre ?? '';
-                //return $car->fecha_entrega_asegurado_cia ?? null;
-            })
-
-            ->addColumn('color', function ($car) {
-                $htm = '';
-                foreach ($car->category as $ca) {
-                    $htm .= $ca->categoria->nombre . '<br>';
-                }
-                return $htm;
-            })
-
-
-            ->addColumn('action', function ($car) {
-
-
-
-                $a = '<a href="' . action('InvoiceController@create', [
-                    'idProduct' =>
-                    $car->id
-                ])
-                    . '" class="btn btn-primary
-btn-xs " target="_blank" data-title=" ' . _lang('Venta') . '"><i class="ti-shopping-cart-full"></i></a>
-                        <a href="' . action('ProductController@show', $car['id']) . '" data-title="' . _lang('View Product') . '" class="btn btn-primary btn-xs ajax-modal"><i class="ti-eye"></i></a>';
-
-
-
-                return $a;
-            })
-            ->setRowId(function ($car) {
-                return "row_" . $car->id;
-            })
-            ->rawColumns(['action', 'color', 'estado', 'members.name', 'status', 'id'])
-            ->make(true);
-    }
-*/
+   
     public function get_list_item($invoice_id)
     {
         //$invoiceItems = InvoiceItem::where('invoice_id', $invoice_id)->with('item')->get();
@@ -3728,6 +3223,11 @@ btn-xs " target="_blank" data-title=" ' . _lang('Venta') . '"><i class="ti-shopp
                     }
                 }*/
 
+				if (in_array((string) $car->id, self::EXCLUDED_CAR_IDS, true)) {
+					return "Productos Varios";
+				}
+				
+
                 $vend = DB::select("SELECT t4.item_name,t1.id,t3.nro_interno,t1.invoice_number, t1.status FROM invoices t1 INNER JOIN invoice_items t2 ON t2.invoice_id = t1.id INNER JOIN products t3 ON t3.id=t2.product_id LEFT JOIN items t4 ON t4.id = t3.item_id WHERE nro_interno IN (" . $car->id . ")");
 
                 if (isset($vend)) {
@@ -3798,7 +3298,7 @@ btn-xs " target="_blank" data-title=" ' . _lang('Venta') . '"><i class="ti-shopp
                 ';
 
                 //$diseabled = ($car->idEstado == 4) ? "disabled" : "";
-                $diseabled = (in_array($car->idEstado,[4])) ? "disabled" : "";
+                /*$diseabled = (in_array($car->idEstado,[4])) ? "disabled" : "";
                 if ($car->idEstado == 5 || $car->idEstado == 6 || $car->idEstado == 1 || $car->idEstado == 8 || $car->idEstado == 12) {
                     $a .= '<a href="' . action("InvoiceController@create", ["idCar" => $car->id]) . '" class="btn
                     btn-primary
@@ -3807,7 +3307,37 @@ btn-xs " target="_blank" data-title=" ' . _lang('Venta') . '"><i class="ti-shopp
                     $a .= '<a href="' . action('QuotationController@create', ['idCar' => $car->id]) . '" class="btn
                     btn-warning
                 btn-xs ' . $diseabled . '" target="_blank"  data-title=" ' . _lang('Reserva') . '"><i class="ti-briefcase"></i></a>';
-                }
+                }*/
+				
+			// 1. Verificar si está deshabilitado usando la constante del modelo
+				$disabled = in_array($car->idEstado, Cars::DISABLED_TIPO_CARS) ? 'disabled' : '';
+
+				// 2. Obtener los estados permitidos para Venta (los autorizados menos los deshabilitados)
+				$estadosVenta = array_diff(Cars::AUTHORIZED_TIPO_CARS, Cars::DISABLED_TIPO_CARS);
+
+				if (in_array($car->idEstado, $estadosVenta)) {
+					// Botón de Venta (estados: 1, 5, 6, 8, 12)
+					$url   = action('InvoiceController@create', ['idCar' => $car->id]);
+					$class = 'btn-primary';
+					$title = _lang('Venta');
+					$icon  = 'ti-shopping-cart-full';
+				} else {
+					// Botón de Reserva (incluye el estado 4 deshabilitado y cualquier otro estado)
+					$url   = action('QuotationController@create', ['idCar' => $car->id]);
+					$class = 'btn-warning';
+					$title = _lang('Reserva');
+					$icon  = 'ti-briefcase';
+				}
+
+				$a .= sprintf(
+					'<a href="%s" class="btn %s btn-xs %s" target="_blank" data-title="%s"><i class="%s"></i></a>',
+					$url,
+					$class,
+					$disabled,
+					e($title),
+					$icon
+				);
+
 
                 return $a;
             })

@@ -45,54 +45,6 @@
 						  </div>
 						</div>
 
-						{{-- <div class="col-md-6">
-							<div class="form-group">
-								<label class="control-label">{{ _lang('¿Desarmar?') }}</label>
-								<select class="form-control "  name="desarmar" id="desarmar">
-									<option value="0">{{ _lang('No') }}</option>
-									<option value="1">{{ _lang('Si') }}</option>
-								</select>
-							</div>
-						</div> --}}
-
-						{{-- <div class="col-md-6">
-							<div class="form-group">
-								<label class="control-label">{{ _lang('Fecha de entrega') }}</label>
-								<input type="date" class="form-control" name="fecha_entrega">
-							</div>
-						</div>
-
-						<div class="col-md-6">
-							<div class="form-group">
-								<label class="control-label">{{ _lang('Retiro') }}</label>
-								<select class="form-control select2 auto-select"  name="retiro" id="retiro">
-									<option value="0">Seleccionar</option>
-									<option value="1">{{ _lang('Retirado') }}</option>
-									<option value="2">{{ _lang('Enviado') }}</option>
-								</select>
-							</div>
-						</div>
-
-						<div class="col-md-6">
-							<div class="form-group">
-								<label class="control-label">{{ _lang('Entregado a') }}</label>
-								<input type="text" name="entregado_a" class="form-control">
-							</div>
-						</div>
-
-						<div class="col-md-6">
-							<div class="form-group">
-								<label class="control-label">{{ _lang('Entregado por') }}</label>
-								<select class="form-control select2 auto-select"  name="entregado_por"
-										id="entregado_por">
-									<option value="">{{ _lang('Seleccionar') }}</option>
-									@foreach($users as $u)
-									<option value="{{$u->id}}">{{ $u-> name}}</option>
-									@endforeach
-								</select>
-							</div>
-						</div> --}}
-
 						<div class="col-md-6 d-none" id="contacts">
 						  <div class="form-group">
 							<a href="{{ route('contacts.create') }}" data-reload="false" data-title="{{ _lang('Add Client') }}" class="ajax-modal select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a>
@@ -115,33 +67,13 @@
 							</select>
 						  </div>
 						</div>
-						@if(!$idCar || !$idProduct)
-
-							{{-- <div class="col-md-6">
-								<div class="form-group select-product-container">
-
-									<label class="control-label">{{ _lang('Productos en stock') }}</label>
-									<select class="form-control select2-ajax" data-value="items.id"
-											data-display="item_name"
-											data-display2="marcas.marca"
-											data-display3="modelos.modelo"
-											data-table="items" data-where="9"  name="service" id="service">
-										<option value="">{{ _lang('Select Product') }}</option>
-
-
-									</select>
-								</div>
-							</div> --}}
-
-
-						@endif
 						
 				<div class="col-md-6">
 					<div class="form-group select-product-container">
-						<a id="productLink" href="{{ route('products.create') }}?idCar={{$idCar}}" data-reload="false"
+						<!--<a id="productLink" href="{{ route('products.create') }}?idCar={{$idCar}}" data-reload="false"
 						   data-title="{{
 								_lang
-								('Add Product') }}" class="ajax-modal select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a>
+								('Add Product') }}" class="ajax-modal select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a>-->
 						<label class="control-label">{{ _lang('Producto en vehiculo') }}</label>
 
 						<select class="form-control" data-value="items.id" data-display="items.item_name" 
@@ -151,38 +83,6 @@
 					</div>
 				</div>
 				
-						{{-- @if($idCar || !$idProduct) --}}
-							{{-- <div class="col-md-6">
-							<div class="form-group select-product-container">
-								<a id="productLink" href="{{ route('products.create') }}?idCar={{$idCar}}" data-reload="false" data-title="{{
-														_lang
-														('Add Product') }}" class="ajax-modal select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a>
-								<label class="control-label">{{ _lang('Producto en vehiculo') }}</label>
-						
-								<select class="form-control" data-value="products.id" data-display="items.item_name" data-table="products" data-where="9"
-									data-option="{{isset($idCar) ? " products .car_id=$idCar": '' }}" name="product" id="product">
-									<option value="">{{ _lang('Select Product') }}</option>
-						
-								</select>
-							</div>
-						</div> --}}
-							{{-- @else
-							<div class="col-md-6">
-								<div class="form-group select-product-container">
-
-									<label class="control-label">{{ _lang('Producto') }}</label>
-									<select class="form-control" data-value="items.id" data-display="item_name"
-
-											data-display2="marcas.marca"
-											data-display3="modelos.modelo"
-											data-table="items" data-where="2"  name="product" id="product">
-										<option value="">{{ _lang('Select Product') }}</option>
-										<option value="{{$item->product->id}}">{{ $item->item_name}}</option>
-
-									</select>
-								</div>
-							</div> --}}
-						{{-- @endif --}}
 
 						@if($idCar || !$idProduct)
 						<div class="col-md-6">
@@ -332,8 +232,33 @@
 		if( typeof  product.data('display3') !== "undefined" ){
 			display3 = "&display3=" +  product.data('display3');
 		}
-
+		
 		product.select2({
+			placeholder: 'Seleccione o busque un ítem...',
+			minimumInputLength: 0,
+			ajax: {
+				url: '{{ url("ajax/post_table_data") }}',
+				type: 'POST',
+				dataType: 'json',
+				delay: 500,
+				headers: {
+					'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+				},
+				data: function (params) {
+					return {
+						tipo: 'items_productos',
+						q: params.term || '',
+						menu: 'todos',
+						nro_interno:  car.val()
+					};
+				},
+				processResults: function (data) {
+					return { results: data.results };
+				}
+			}
+		});
+
+		/*product.select2({
 			ajax: {
 				url: _url + '/ajax/get_table_data?table=' + product.data('table') + '&value=' + product.data('value') +
 				'&display=' + product.data('display') + display2 + display3 + '&where=' +product.data('where')+
@@ -345,50 +270,10 @@
 					};
 				}
 			}
-		});
+		});*/
 		}else{
 		$('#productLink').addClass('d-none')
 		}
-		
-		/*
-	car.change(function() {
-
-        product.prop('data-option','products.car_id = ' + $(this).val());
-        console.log(product.prop('data-option'));
-		car.prop('data-option',car.val());
-        //product.select2({});
-
-            var display2 = "";
-            if( typeof  product.data('display2') !== "undefined" ){
-                display2 = "&display2=" +  product.data('display2');
-            }
-
-            var display3 = "";
-            if( typeof  product.data('display3') !== "undefined" ){
-                display3 = "&display3=" +  product.data('display3');
-            }
-
-        	$('#productLink').prop('href',"{{route('products.create')}}?idCar="+car.val());
-        	$('#product').prop('data-idCar',car.val());
-
-
-        	product.select2({
-                ajax: {
-                    url: _url + '/ajax/get_table_data?table=' + product.data('table') + '&value=' + product.data('value') +
-					'&display=' + product.data('display') + display2 + display3 + '&where=' +product.data('where')+
-					'&option= products.car_id = ' + $(this).val(),
-                    processResults: function (data) {
-
-                        return {
-                            results: data
-                        };
-                    }
-                }
-            });
-
-
-
-	})*/
 </script>
 @endsection
 

@@ -85,7 +85,7 @@ class QuotationController extends Controller
 			'Convertido' => 'Convertido',
 		];
 		
-		 $this->autorizados = [1,4,5,6,8,12];
+		 $this->autorizados = Cars::AUTHORIZED_TIPO_CARS;
     }
     /**
      * Display a listing of the resource.
