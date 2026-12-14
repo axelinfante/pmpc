@@ -371,7 +371,87 @@ var client_currency = "{{ $quotation->client->currency }}";
 <script src="{{ asset('public/backend/plugins/bootstrap-select/js/bootstrap-select.min.js') }}"></script>
 <script src="{{ asset('public/backend/assets/js/quotation/edit.js?v=1.2') }}"></script>
 <script>
-    let car = $('#car_id');
+
+const car = $('#car_id');
+const product = $('#product');
+const createProductUrl = "{{ route('products.create') }}";
+
+product.select2({
+			placeholder: 'Seleccione o busque un ítem...',
+			minimumInputLength: 0,
+			ajax: {
+				url: '{{ url("ajax/post_table_data") }}',
+				type: 'POST',
+				dataType: 'json',
+				delay: 500,
+				headers: {
+					'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+				},
+				data: function (params) {
+					return {
+						tipo: 'items_productos',
+						q: params.term || '',
+						menu: 'todos',
+						nro_interno:  car.val()
+					};
+				},
+				processResults: function (data) {
+					return { results: data.results };
+				}
+			}
+		});
+
+/*product.select2({
+    ajax: {
+        url: `${_url}/ajax/get_table_data`,
+        dataType: 'json',
+        delay: 250,
+        data: function (params) {
+            const carId = car.val();
+            const queryData = {
+                q: params.term || '',
+                table: product.data('table'),
+                value: product.data('value'),
+                display: product.data('display'),
+                where: product.data('where'),
+                option: carId ? `products.car_id = ${carId}` : ''
+            };
+
+            if (product.data('display2') !== undefined) {
+                queryData.display2 = product.data('display2');
+            }
+            if (product.data('display3') !== undefined) {
+                queryData.display3 = product.data('display3');
+            }
+
+            return queryData;
+        },
+        processResults: function (data) {
+            return { results: data };
+        }
+    }
+});*/
+
+
+function syncCarContext(carId) {
+    const id = carId || '';
+    product.data('option', id ? `products.car_id = ${id}` : '');
+    product.attr('data-idCar', id);
+	$('#product').prop('data-idCar',car.val());
+	
+    $('#productLink').attr('href', `${createProductUrl}?idCar=${id}`);
+}
+
+
+syncCarContext(car.val());
+
+car.on('change', function () {
+    syncCarContext($(this).val());
+    product.val(null).trigger('change');
+});
+
+
+    /* let car = $('#car_id');
     let product = $('#product');
 
     if(car.val()){
@@ -438,7 +518,7 @@ var client_currency = "{{ $quotation->client->currency }}";
 
 
 
-    })
+    }) */
 </script>
 @endsection
 				  

@@ -923,7 +923,8 @@ class ProductController extends Controller
         }
 
         if ($modalInStock) {
-            return view('backend.accounting.product.modal.createMo', compact('interno', 'cias', 'cars', 'items','company_id'));
+            //return view('backend.accounting.product.modal.createMo', compact('interno', 'cias', 'cars', 'items','company_id'));
+            return view('backend.accounting.product.modal.createMo', compact('cias'));
         }
 
 
@@ -1258,26 +1259,33 @@ public function store(Request $request)
      */
     public function edit(Request $request, $id)
     {
-        $product = Product::where('id', $id)->with(['category', 'marcaModelo', 'img'])->first();
+        $product = Product::where('id', $id)->with(['category', 'marcaModelo', 'img','vehiculo:id,company_id,tipo_vehiculo'])->first();
 
-        $item = Item::where("id", $product->item->id)->first(); // ->where("company_id",company_id())
+        //$item = Item::where("id", $product->item->id)->first(); // ->where("company_id",company_id())
         $categorias = Categoria::all();
         $comp = Company::all();
         $cias = $comp;
         $marcas = Marca::all();
-        $items = Item::where('activo', "Si")->orderBy('item_name', 'ASC')->get();
+        //$items = Item::where('activo', "Si")->orderBy('item_name', 'ASC')->get();
         //$items = Item::orderBy('item_name', 'ASC')->get();
 
         //$auto = [];
         //if($idCar) {
 
-        $nro_interno_datos = Cars::All();
+        /*$nro_interno_datos = Cars::All();
 
         if (auth()->user()->role->name != 'Gerencial') {
             $nro_interno_datos->where('company_id', company_id());
-        }
+        }*/
 
-        $interno = $this->get_last_interno();
+        //$interno = $this->get_last_interno();
+	
+		
+	/* 	$nro_interno_datos = !empty($product->nro_interno)
+		? Cars::select('id', 'company_id', 'tipo_vehiculo')
+			->where('id', $product->nro_interno)
+			->get()
+		: collect(); */
 
         $idCar = $auto->car_id ?? false;
         $auto = Cars::where('id', $product->car_id ?? null)->with('marca_modelo')->first();
@@ -1297,9 +1305,12 @@ public function store(Request $request)
 		}
 
         if (!$request->ajax() || empty($auto->id)) {
-            return view('backend.accounting.product.edit', compact('item', 'id', 'product', 'categorias', 'interno', 'cias', 'marcas', 'nro_interno_datos', 'items','galeriaFiles'));
+			return view('backend.accounting.product.edit', compact( 'id', 'product', 'categorias',  'cias', 'marcas', 'galeriaFiles'));
+          //  return view('backend.accounting.product.edit', compact('item', 'id', 'product', 'categorias', 'interno', 'cias', 'marcas', 'nro_interno_datos', 'items','galeriaFiles'));
         } else {
-            return view('backend.accounting.product.modal.edit', compact('item', 'id', 'auto', 'product', 'categorias', 'interno', 'marcas', 'nro_interno_datos', 'items','galeriaFiles'));
+            //return view('backend.accounting.product.modal.edit', compact('item', 'id', 'auto', 'product', 'categorias', 'interno', 'marcas', 'nro_interno_datos', 'items','galeriaFiles'));
+			
+			return view('backend.accounting.product.modal.edit', compact('id', 'auto', 'product', 'categorias', 'marcas', 'galeriaFiles'));
         }
     }
 

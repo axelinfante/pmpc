@@ -23,19 +23,43 @@
                                 </div>
                             </div> --}}
 
-                             <div class="col-md-12">
+							{{--<div class="col-md-12">
                                 <div class="form-group">
                                     <label class="control-label">{{ _lang('Nº interno') }}</label>
                                     <select id="nro_interno" name="nro_interno" required class="form-control" readonly>
                                         <option value="0"  {{$product->nro_interno == 0 ? 'selected' : '' }}>Sin Interno</option>
                                         @foreach ($nro_interno_datos as $interno_row)
-                                                        <option value="{{ $interno_row->id }}" {{$product->nro_interno == $interno_row->id ? 'selected' : '' }}>{{ nroInternoAlias($interno_row->company_id,$interno_row->tipo_vehiculo,$interno_row->id) }}</option>
+                                          <option value="{{ $interno_row->id }}" {{$product->nro_interno == $interno_row->id ? 'selected' : '' }}>{{ nroInternoAlias($interno_row->company_id,$interno_row->tipo_vehiculo,$interno_row->id) }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                            </div>
+                            </div>--}}
+							
+						<div class="col-md-12">
+								<div class="form-group">
+									<label class="control-label">{{ _lang('Nº interno') }}</label>
 
-                            <div class="col-md-12">
+									@php
+										$textoInterno = 'Sin Interno';
+										if ($product->vehiculo) {
+											$textoInterno = nroInternoAlias(
+												$product->vehiculo->company_id,
+												$product->vehiculo->tipo_vehiculo,
+												$product->vehiculo->id
+											);
+										} elseif (!empty($product->nro_interno)) {
+											$textoInterno = 'Interno #' . $product->nro_interno;
+										}
+									@endphp
+
+									<input type="text" class="form-control" readonly value="{{ $textoInterno }}">
+									<input type="hidden" name="nro_interno" value="{{ !empty($product->nro_interno) ? $product->nro_interno : 0 }}">
+								</div>
+							</div>
+
+
+
+                            {{--<div class="col-md-12">
                                 <div class="form-group">
                                     <label class="control-label">Productos</label>
 								<select id="item_id" name="item_id" style="width: 100%;">
@@ -46,7 +70,28 @@
 										@endif
 								</select>
                                 </div>
-                            </div>
+                            </div>--}}
+							
+						<div class="col-md-12">
+								<div class="form-group">
+									<label class="control-label">Productos</label>
+
+									@php
+										$textoProducto = 'Sin Producto';
+										if ($product->item) {
+											$textoProducto = $product->item->item_name;
+										} elseif (!empty($product->item_id)) {
+											$textoProducto = 'Producto #' . $product->item_id;
+										}
+									@endphp
+
+									<input type="text" class="form-control" readonly value="{{ $textoProducto }}">
+									<input type="hidden" name="item_id" value="{{ $product->item_id }}">
+								</div>
+							</div>
+
+							
+							
                             <div id="contNroMotor" class="col-md-12 d-none">
                                 <div class="form-group">
                                     <label class="control-label">{{ _lang('Nº motor') }}</label>
@@ -401,7 +446,7 @@
 
             marca.change();
 			
-			$('#item_id').select2({
+	/*		$('#item_id').select2({
 				placeholder: 'Buscar ...',
 				allowClear: true,
 				width: '100%',
@@ -421,7 +466,7 @@
                 };
 			}
 		},
-});
+});*/
 			
 			
 	/*		
@@ -532,6 +577,18 @@
     });
   });	
 
+		const nroInterno = parseInt($('input[name="nro_interno"]').val(), 10) || 0;
+
+		if (nroInterno > 0) {
+			marca.prop('disabled', true).trigger('change.select2');
+			modelo.prop('disabled', true).trigger('change.select2');
+		} else {
+		//	marca.prop('disabled', false).val('').trigger('change');
+		//	modelo.prop('disabled', false);
+//			marca_modelo.val('');
+		}
+
+            
 
 			
 			

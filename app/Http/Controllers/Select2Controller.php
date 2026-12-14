@@ -250,7 +250,10 @@ class Select2Controller extends Controller
                         '=',
                         'modelos.id'
                     )->where(function ($q) use ($companias_global) {
-                        $q->whereIn('cars.idEstado', [1,5,6,8,12]);
+						// Obtener los estados permitidos para Venta (los autorizados menos los deshabilitados)
+						$estadosVenta = array_diff(Cars::AUTHORIZED_TIPO_CARS, Cars::DISABLED_TIPO_CARS);
+                        $q->whereIn('cars.idEstado', $estadosVenta);
+                        //$q->whereIn('cars.idEstado', [1,5,6,8,12]);
 						$q->whereIn("cars.company_id",$companias_global);
                         //$q->where('cars.idEstado', 5)->orwhere('cars.idEstado', 6)->orwhere('cars.idEstado', 8);
                         //$q->where('cars.idEstado', 5)->orwhere('cars.idEstado', 1)->orwhere('cars.idEstado', 6)->orwhere('cars.idEstado', 8);
@@ -413,7 +416,7 @@ public function SearchItems(Request $request)
     $search = $request->input('q');
     $carId = $request->input('car_id');
     $currentId = $request->input('current_id');
-    $menu = $request->input('menu'); 
+    $menu = $request->input('menu',''); 
 	$allCarValor = ($menu === 'secundario') ? 0 : 1;
     
     // 1. Creamos la consulta base
