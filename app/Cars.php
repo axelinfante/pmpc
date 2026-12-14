@@ -13,6 +13,10 @@ class Cars extends Model implements AuditableTable
     use SoftDeletes;
     use HasFactory;
     use Auditable;
+	
+	public const EXCLUDED_CAR_IDS = ['11156', '11628'];
+    public const AUTHORIZED_TIPO_CARS = [1,4,5,6,8,12];
+    public const DISABLED_TIPO_CARS  = [4];
 
     protected $fillable = [
         'id',

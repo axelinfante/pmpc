@@ -13,6 +13,7 @@ class QuotationItem extends Model implements AuditableQuotationItem
      *
      * @var string
      */
+	protected $guarded = [];
 
      use Auditable;
     protected $table = 'quotation_items';

@@ -4,12 +4,9 @@
 
 
 			<div class="row">
-				<div class="col-md-12">
+			{{--<div class="col-md-12">
 					<div class="form-group">
 						<label class="control-label">{{ _lang('Nº interno') }}</label>
-						{{-- <input type="text" class="form-control"  name="nro_interno" value="{{ old('nro_interno')}}"
-						> --}}
-
 						<select id="nro_interno"  name="nro_interno"  class="form-control select2">
 							<option value="">Seleccionar</option>
 							  @foreach ($cars as $interno_row)
@@ -17,23 +14,25 @@
                             @endforeach
 						</select>
 					</div>
-				</div>
+				</div>--}}
+				
+				<div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label">{{ _lang('Nº interno') }}</label>
+									<select class="form-control" name="nro_interno" id="nro_interno" required>
+									</select>
+									
+                                </div>
+                </div>
+				
 				  <div class="col-md-12">
                                 <div class="form-group">
 								<!--<a id="productLink" href="{{ route('item.create') }}" class="select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a>-->
-						<label class="control-label">{{ _lang('Producto en vehiculo') }}</label>
-                                    <label class="control-label">Productos (Listado Predefinido)</label>
+									<label class="control-label">{{ _lang('Producto en vehiculo') }}</label>
 									<select id="item_id" required name="item_id" class="form-control" style="width: 100%;">
 							</select>
-                            <!--        <select id="item_id" name="item_id" required class="form-control select2">
-                                        <option value="">Seleccionar</option>
-                                         @forelse ($items as $item)
-                                            <option value="{{ $item->id }}">{{ $item->item_name }}</option>
-                                            @empty
-                                        @endforelse
-                                    </select>-->
                                 </div>
-                            </div>
+                          </div>
 
 				<div class="col-md-12">
 					<div class="form-group">
@@ -159,7 +158,7 @@ if ($('#item_id').hasClass("select2-hidden-accessible")) {
     $('#item_id').select2('destroy');
 }
 
-
+/*
 	$('#item_id').select2({
 				placeholder: 'Buscar ...',
 				allowClear: true,
@@ -181,37 +180,8 @@ if ($('#item_id').hasClass("select2-hidden-accessible")) {
                 };
 			}
 		},
-});
-
-/*$('#item_id').select2({
-    placeholder: 'Escribe el modelo o producto...',
-    minimumInputLength: 0,
-    allowClear: true,
-    width: '100%',
-    dropdownParent: $('#item_id').closest('.modal').length ? $('#item_id').closest('.modal') : $('.modal.show'), 
-    ajax: {
-        url: "{{ route('products.buscar') }}",
-        dataType: 'json',
-        delay: 250,
-        data: function (params) {
-            return {
-                q: params.term,          
-                page: params.page || 1,  
-                nro_interno: current_nro_interno.val()
-            };
-        },
-          processResults: function (data, params) {
-                return {
-                    results: data.items 
-                };
-            },
-        cache: true
-    },
-    language: {
-        noResults: function() { return "No se encontraron resultados"; },
-        searching: function() { return "Buscando..."; }
-    }
 });*/
+
 
     current_nro_interno.change(function(e) {
         let select = $("#item_id");
@@ -281,6 +251,70 @@ if ($('#item_id').hasClass("select2-hidden-accessible")) {
         let datosProducto = e.params.data; 
         if (!datosProducto.id) return; 
     });
+	
+	
+	$('#nro_interno').select2({
+    placeholder: 'Seleccione o busque por número interno...',
+    minimumInputLength: 0, // Permite cargar los 30 primeros sin escribir nada
+	dropdownParent: $('#nro_interno').closest('.modal').length ? $('#nro_interno').closest('.modal') : $('.modal.show'), 
+    ajax: {
+        url: '{{ url("ajax/post_table_data") }}',
+        type: 'POST',
+        dataType: 'json',
+        delay: 500,
+        headers: {
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+        },
+        data: function (params) {
+            return {
+                tipo: 'interno',
+                q: params.term || '' // Si no escribe nada, envía vacío
+            };
+        },
+        processResults: function (data) {
+            return { results: data.results };
+        }
+    },
+     templateSelection: function (data) {
+        if (data.element) {
+            const ignoredKeys = ['id', 'text', 'selected', 'disabled', 'element', '_resultId', 'title'];
+            Object.keys(data).forEach(function (key) {
+                if (!ignoredKeys.includes(key) && data[key] !== null && data[key] !== undefined) {
+                    $(data.element).attr('data-' + key, data[key]);
+                }
+            });
+        }
+        return data.text;
+    }
+});
+
+$('#item_id').select2({
+    placeholder: 'Seleccione o busque un ítem...',
+    minimumInputLength: 0,
+	dropdownParent: $('#item_id').closest('.modal').length ? $('#item_id').closest('.modal') : $('.modal.show'), 
+    ajax: {
+        url: '{{ url("ajax/post_table_data") }}',
+        type: 'POST',
+        dataType: 'json',
+        delay: 500,
+        headers: {
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+        },
+        data: function (params) {
+            return {
+                tipo: 'items_productos',
+                q: params.term || '',
+                menu: 'todos',
+				nro_interno:  current_nro_interno.val()
+            };
+        },
+        processResults: function (data) {
+            return { results: data.results };
+        }
+    }
+});
+
+
 
 })(); // Cierre de la función autoejecutable
 </script>
