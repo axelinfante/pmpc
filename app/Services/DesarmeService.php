@@ -134,7 +134,7 @@ class DesarmeService
 		]);*/
 		
         NotificacionGeneral::enviar(
-            $destinatarios,
+            $usuario,
             $titulo,
             $mensaje,
             $textoWhatsApp,
