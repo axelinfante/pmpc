@@ -92,6 +92,24 @@
                             <input type="text" class="form-control select-filter" id="date_range" autocomplete="off"
                                 name="date_range">
                         </div>
+						
+						
+						<div class="col-lg-3">
+							<label for="comision">Tipo de venta</label>
+							<select class="form-control select-filter"  name="comision" id="comision">
+								<option value="" {{ old('comision') === null || old('comision') === '' ? 'selected' : '' }}>Seleccione</option>
+								
+								@foreach($comisiones as $nombre => $valores)
+									<option value="{{ $nombre }}" {{ old('comision') == $nombre ? 'selected' : '' }}>
+										{{ $nombre }} ({{ $valores['percentage'] }}% 
+										@if($valores['fixed'] > 0) 
+											+ ${{ number_format($valores['fixed'], 2) }}
+										@endif)
+									</option>
+								@endforeach
+							</select>
+						</div>
+						
 
                     </div>
 
@@ -333,10 +351,12 @@
                 d.status = JSON.stringify(statusSeleccionados);
             }
 			
-			
-
-            if ($('input[name=date_range]').val() != '') {
+			if ($('input[name=date_range]').val() != '') {
                 d.date_range = $('input[name=date_range]').val();
+            }
+			
+			if ($('select[name=comision]').val() != '') {
+                d.comision = $('select[name=comision]').val();
             }
         },
         error: function(request, status, error) {
