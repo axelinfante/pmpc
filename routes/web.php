@@ -1512,10 +1512,22 @@ Route::resource("puestos", "PuestosController");
                 "products/list-auditoria/{id}",
                 "ProductController@auditoriaProducto",
             )->name("products.auditoriaProducto");
+			
 			Route::get(
                 "products/auditoria/{id}",
                 "ProductController@auditoriaHistorial",
             )->name("auditoriaHistorial");
+
+			Route::get(
+                "products/auditoria_items/{id}",
+                "ProductController@auditoriaItemsHistorial",
+            )->name("auditoriaItemsHistorial");
+			
+			Route::get(
+                "products/list-auditoria-items/{id}",
+                "ProductController@auditoriaItemsProducto",
+            )->name("products.auditoriaItemsProducto");
+			
 
 		   Route::post('products/detalle', 'ProductController@table_detalle')->name('products.table_detalle');
 		   Route::post('products/detalle-post', 'ProductController@table_detalle_post')->name('table.detalle.post');
