@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Storage;
 
 use App\OrdenDespacho;
 use App\InvoiceItem;
-
+use App\Services\DesarmeService;
 
 
 class OrdenDesarmeController extends Controller
@@ -42,6 +42,10 @@ class OrdenDesarmeController extends Controller
      * @return \Illuminate\Http\Response
      */
 	 protected $opciones_puestos = ['1C', '1P', '2C', '2P', '3', '4C', '4P','GENERAL']; 
+	 
+	  public function __construct(
+			private DesarmeService $desarmeService
+		) {}
 	 
     public function index()
     {
@@ -426,7 +430,7 @@ class="btn btn-danger btn-xs btn-remove ' . $ocultar . '" type="submit"><i class
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
-public function update(Request $request, $id)
+public function update_old(Request $request, $id)
 {
     $validator = Validator::make($request->all(), [
         'producto_id' => 'required'
@@ -688,164 +692,7 @@ public function update(Request $request, $id)
     }
 	
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update_old(Request $request, $id)
-    {
-        //
-		
-		$validator = Validator::make($request->all(), [
-            'producto_id' => 'required'
-        ], [
-            'product_id.required' => _lang('La pieza de encontrarse disponibles'),
-        ]);
-		
-		 if ($validator->fails()) {
-            if ($request->ajax()) {
-                return response()->json(['result' => 'error', 'message' => $validator->errors()->all()]);
-            } else {
-                return redirect('orden-desarme')
-                    ->withErrors($validator)
-                    ->withInput();
-            }
-        }
-		//dd($request->producto_id);
-        //dd($request->input('fecha_avisado_vendedor'));
-        $orden_desarme = Orden_desarme::find($id);
-        $cadete_operario_aterior = $orden_desarme->idCadete_operario;
-
-        $estado_anterior = $orden_desarme->estado;
-
-        $orden_desarme->pedido_pasado =  $request->input('pedido_pasado');
-        //$orden_desarme->prioridad = $request->input('prioridad');
-        $orden_desarme->interno =  $request->input('interno');
-        //$orden_desarme->id_cotizacion =  $request->input('id_cotizacion');
-        //$orden_desarme->id_venta =  $request->input('id_venta');
-        // $orden_desarme->fecha_venta =  $request->input('fecha_venta');
-        $orden_desarme->lugar_venta =  $request->input('lugar_venta');
-        //$orden_desarme->marca_modelo =  $request->input('marca_modelo');
-        //$orden_desarme->pieza =  $request->input('pieza');
-        $orden_desarme->detalle_pieza =  $request->input('detalle_pieza');
-        $orden_desarme->detalle_anulado =  $request->input('detalle_anulado');
-        $orden_desarme->ubicacion =  $request->input('ubicacion');
-        $orden_desarme->estado =  $request->input('estado');
-        $orden_desarme->autorizo =  $request->input('autorizo');
-        $orden_desarme->fecha_estimada_pieza_disponible =  $request->input('fecha_estimada_pieza_disponible');
-        $orden_desarme->existe =  $request->input('existe');
-        $orden_desarme->falta =  $request->input('falta');
-        $orden_desarme->informo_ausencia =  $request->input('informo_ausencia');
-        $orden_desarme->obs_desarme_busqueda =  $request->input('obs_desarme_busqueda');
-        $orden_desarme->fecha_desarmado_anulado =  $request->input('fecha_desarmado_anulado');
-        $orden_desarme->cargando_camioneta =  $request->input('cargando_camioneta');
-        $orden_desarme->entregado =  $request->input('entregado');
-        $orden_desarme->fecha_embalado =  $request->input('fecha_embalado');
-        $orden_desarme->fecha_avisado_vendedor =  $request->input('fecha_avisado_vendedor');
-        //$orden_desarme->f_ingreso_puesto =  $request->input('f_ingreso_puesto');
-		
-        $orden_desarme->idCar =  $request->input('idCar');
-        $orden_desarme->product_id =  $request->input('producto_id') ?? 0;
-
-        // if (strtolower(auth()->user()->role->name) != 'operarios' || strtolower(auth()->user()->role->name) != 'cadete') {
-        //     $orden_desarme->procesar =  $request->input('procesar');
-        //     $orden_desarme->idCadete_operario =  $request->input('idCadete_operario');
-        // }
-		
-		/*if (($orden_desarme->puesto != $request->input('puesto')) {
-			$opciones = $this->opciones_puestos;
-			$operarios = ['operariocolectora@pmpc.com.ar', 'operariocolectora@pmpc.com.ar', 'operariocolectora@pmpc.com.ar', 'operariocolectora@pmpc.com.ar', 'operarioconstituyentes@pmpc.com.ar', 'operarioventanita@pmpc.com.ar', 'operarioventanita@pmpc.com.ar', 'operariogeneral@pmpc.com.ar'];
-		
-		}*/
-		/*if ($orden_desarme->puesto != $request->input('puesto')) {
-			//$operario = Puesto::where('puesto', $request->input('puesto'))->where('company_id',company_id())->first();
-			$orden_desarme->puesto = $request->input('puesto');
-			$orden_desarme->idCadete_operario=$request->input('idcadete_operario');
-		}*/
-		
-		 $orden_desarme->puesto_final = $request->input('puesto_final') ?? '';
-		 
-		 if ($orden_desarme->fecha_desarmado_anulado !== null) { 
-			$orden_desarme->estado = 'completado'; 
-		}
-		 
-        $orden_desarme->save();
-		
-        /*if (!empty($orden_desarme->idCadete_operario) && $cadete_operario_aterior != $orden_desarme->idCadete_operario) {
-            Notification::send(User::find($orden_desarme->idCadete_operario), new OrdenUpdated($orden_desarme));
-        }*/
-        //dd($orden_desarme);
-        //if (trim($orden_desarme->estado) != '' && $orden_desarme->estado != $estado_anterior) {
-        if ($orden_desarme->fecha_desarmado_anulado !== null)
-         {       
-            $item_invoice = InvoiceItem::where('invoice_id',$orden_desarme->id_venta )->where('item_id',$orden_desarme->pieza)->first();
-			$stock = Product::where("id", $orden_desarme->product_id)->first();
-			if($item_invoice)
-			{
-				//$item_invoice->product_id=$orden_desarme->product_id;
-				//$item_invoice->save();
-				
-				//$vend = Product::where('nro_interno', "$car->id")->where('stock', 0)->get();
-				 //$stock = Product::where("id", $orden_desarme->product_id)->first();
-				 
-				 //if ($stock->estado=="desarme"){
-				 /*if (in_array($stock->estado, array("desarme","desarme-stock",
-				 "pendiente","en transito"))) {
-					$stock->estado = "optimo";
-					$stock->fecha_ingreso_a_stock = date('Y-m-d H:i:s');
-				  }*/
-				 //$stock->fecha_ingreso_a_stock = date('Y-m-d H:i:s');
-				 $stock->stock = $stock->stock - $item_invoice->quantity;
-			    // $stock->save();
-				
-				$orden_despacho_ = OrdenDespacho::where('invoice_id', '=',  $orden_desarme->venta->id)->where('invoiceitem_id', '=',  $orden_desarme->product_id)->first();
-
-					if(!$orden_despacho_){
-						//Notification::send(User::find($orden_desarme->venta->user_id), new OrdenUpdated($orden_desarme));
-
-						$orden_despacho = new OrdenDespacho();
-
-						$orden_despacho->invoice_id = $orden_desarme->venta->id;
-
-						$orden_despacho->invoiceitem_id = $item_invoice->id; // $orden_desarme->product_id;---
-						$orden_despacho->description =  $item_invoice->description;
-						$orden_despacho->quantity =  $item_invoice->quantity;
-						$orden_despacho->company_id =  $item_invoice->company_id;
-						$orden_despacho->estatus = 'pendiente';
-
-						$orden_despacho->save();
-
-						//$message = "Cambio de estado en orden de desarme <b><a href='" . route('orden-desarme.show', $orden_desarme->id) . "'>$orden_desarme->id</a></b>";
-
-						//$user = User::find($orden_desarme->venta->user_id);
-						//$email = $user->email;
-						//Mail::to($email)->send(new OrdenDesarmeNotificacion($message));
-					 }
-
-
-			}		
-			$stock->fecha_desarme_a_stock = date('Y-m-d H:i:s');
-			$stock->save();
-			/// proceso para desarme-stock
-			//	 if (in_array($stock->estado, array("desarme-stock","pendiente","en transito"))) {
-			//		$stock->estado = "optimo";
-			//		$stock->save();
-			//	  }
-			//dd($orden_desarme->pieza);
-        }
-
-
-        return response()->json([
-            'result' => 'success',
-            'action' => 'store',
-            'message' => _lang('Orden Actualizada Correctamente'),
-            'data' => $orden_desarme
-        ]);
-    }
-
+    
     /**
      * Remove the specified resource from storage.
      *
@@ -1951,7 +1798,9 @@ return '<div class="text-center">' . $ordenDesarmeBtn . '</div>';
 	}	
 	
 	
-	public function confirmacionesMAX(Request $request)
+		
+	
+	public function confirmacionesMAX_old(Request $request)
     {
 		 $validator = Validator::make($request->all(), [
             'product_ids' => 'nullable|array',
@@ -2090,5 +1939,161 @@ return '<div class="text-center">' . $ordenDesarmeBtn . '</div>';
         return view('backend.accounting.desarme.modal.confirmar-entrega-max', $data);
 	  }
     }
+	
+	 public function update(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'producto_id' => 'required',
+        ], [
+            'producto_id.required' => _lang('La pieza debe encontrarse disponible'),
+        ]);
+
+        if ($validator->fails()) {
+            return $request->ajax()
+                ? response()->json(['result' => 'error', 'message' => $validator->errors()->all()], 422)
+                : redirect('orden-desarme')->withErrors($validator)->withInput();
+        }
+
+        try {
+            $orden = Orden_desarme::with(['venta', 'item'])->findOrFail($id);
+            $estadoAnterior = $orden->estado;
+
+            DB::transaction(function () use ($request, $orden, $estadoAnterior) {
+                $orden->pedido_pasado                   = $request->input('pedido_pasado');
+                $orden->interno                         = $request->input('interno');
+                $orden->lugar_venta                     = $request->input('lugar_venta');
+                $orden->detalle_pieza                   = $request->input('detalle_pieza');
+                $orden->detalle_anulado                 = $request->input('detalle_anulado');
+                $orden->ubicacion                       = $request->input('ubicacion');
+                $orden->estado                          = $request->input('estado');
+                $orden->autorizo                        = $request->input('autorizo');
+                $orden->fecha_estimada_pieza_disponible = $request->input('fecha_estimada_pieza_disponible');
+                $orden->existe                          = $request->input('existe');
+                $orden->falta                           = $request->input('falta');
+                $orden->informo_ausencia                = $request->input('informo_ausencia');
+                $orden->obs_desarme_busqueda            = $request->input('obs_desarme_busqueda');
+                $orden->fecha_desarmado_anulado         = $request->input('fecha_desarmado_anulado');
+                $orden->cargando_camioneta              = $request->input('cargando_camioneta');
+                $orden->entregado                       = $request->input('entregado');
+                $orden->fecha_embalado                  = $request->input('fecha_embalado');
+                $orden->fecha_avisado_vendedor          = $request->input('fecha_avisado_vendedor');
+                $orden->idCar                           = $request->input('idCar');
+                $orden->product_id                      = $request->input('producto_id') ?? 0;
+                $orden->puesto_final                    = $request->input('puesto_final') ?? '';
+
+                if (!empty($orden->fecha_desarmado_anulado)) {
+                    $orden->estado = 'completado';
+                }
+
+                $orden->save();
 		
+                $this->desarmeService->procesarSiRecienCompletado($orden, $estadoAnterior);
+            });
+
+            if ($request->ajax()) {
+                return response()->json([
+                    'result'  => 'success',
+                    'message' => _lang('Actualizado correctamente'),
+                    'reload'  => true,
+                ]);
+            }
+
+            return redirect('orden-desarme')->with('success', _lang('Actualizado correctamente'));
+
+        } catch (Throwable $e) {
+			
+            Log::error("Error al actualizar Orden_desarme #{$id}: " . $e->getMessage());
+
+            if ($request->ajax()) {
+                return response()->json([
+                    'result'  => 'error',
+                    'message' => 'Error al actualizar: ' . $e->getMessage(),
+                ], 500);
+            }
+
+            return redirect('orden-desarme')
+                ->with('error', 'Error al actualizar: ' . $e->getMessage())
+                ->withInput();
+        }
+    }
+	
+	
+	public function confirmacionesMAX(Request $request)
+			{
+				$validator = Validator::make($request->all(), [
+					'id_desarme'              => 'nullable|array',
+					'id_desarme.*'            => 'integer',
+					'product_ids'             => 'nullable|array',
+					'informo_ausencia'        => 'nullable',
+					'obs_desarme_busqueda'    => 'nullable|string',
+					'fecha_desarmado_anulado' => 'nullable|date',
+					'puesto_final'            => 'nullable|string',
+				]);
+
+				if ($validator->fails()) {
+					return $request->ajax()
+						? response()->json(['result' => 'error', 'message' => $validator->errors()->all()], 422)
+						: back()->withErrors($validator)->withInput();
+				}
+
+				$idsDesarme = $request->input('id_desarme', []);
+				$productIds = $request->input('product_ids', []);
+
+				$idsAProcesar = [];
+				foreach ($idsDesarme as $key => $id) {
+					if (!empty($productIds[$key])) {
+						$idsAProcesar[] = $id;
+					}
+				}
+
+				if (empty($idsAProcesar)) {
+					return response()->json([
+						'result'  => 'warning',
+						'message' => 'No se seleccionaron ítems válidos para procesar.',
+					]);
+				}
+
+				try {
+					DB::transaction(function () use ($request, $idsAProcesar) {
+						$ordenes = Orden_desarme::with(['venta', 'item'])
+							->whereIn('id', $idsAProcesar)
+							->get();
+
+						$fechaAnulado = $request->input('fecha_desarmado_anulado');
+						$ahora        = now();
+
+						foreach ($ordenes as $orden) {
+							$estadoAnterior = $orden->estado;
+
+							$orden->informo_ausencia        = $request->input('informo_ausencia');
+							$orden->obs_desarme_busqueda    = $request->input('obs_desarme_busqueda');
+							$orden->fecha_desarmado_anulado = $fechaAnulado;
+							$orden->puesto_final            = $request->input('puesto_final', '');
+
+							if ($fechaAnulado !== null) {
+								$orden->estado = 'completado';
+							}
+
+							$orden->save();
+
+							$this->desarmeService->procesarSiRecienCompletado($orden, $estadoAnterior, $ahora);
+						}
+					});
+
+					return response()->json([
+						'result'  => 'success',
+						'message' => 'Orden de despacho actualizada correctamente.',
+						'reload'  => true,
+					]);
+
+				} catch (Throwable $e) {
+					Log::error('Error en confirmacionesMAX: ' . $e->getMessage());
+
+					return response()->json([
+						'result'  => 'error',
+						'message' => 'Ocurrió un error al actualizar la orden: ' . $e->getMessage(),
+					], 500);
+				}
+			}
+
 }
