@@ -611,7 +611,12 @@ class ProductController extends Controller
 								$edit ="<a data-reload='false' href='" . action('ProductController@edit_item', $data->id) . "' data-title='" . _lang
 								('Update Product') . "' class='btn btn-warning btn-xs ajax-modal'><i class='ti-pencil'></i></a>";
 								$delete='<button class="btn btn-danger btn-xs button-delete" type="button"><i class="ti-eraser"></i></button>';
-							return $edit.$delete;
+								
+								
+								$historico = '<a href="' .  route('auditoriaItemsHistorial', $data->id) . '" 
+						data-title="' . _lang('Historial de piezas') . '" data-fullscreen="true" class="btn btn-warning btn-xs ajax-modal"><i class="ti-list"></i></a>&nbsp;';
+
+							return $edit.$delete.$historico;
 				})
 				->editColumn('combo_producto', function ($data) {
 						$ids = is_string($data->combo_producto) 
@@ -3215,6 +3220,56 @@ private function formatearItems($items, $productsInfo)
             'disabled' => $disabledRow
         ];
     });
-}			
+}
+
+	public function auditoriaItemsHistorial(Request $request)
+    {
+		   $id = $request->id;
+		return view('backend.accounting.product.modal.historial_items', compact('id')); 
+    }
+	
+	public function auditoriaItemsProducto(Request $request)
+    {
+		   $id = $request->id;
+		   
+		  if (request()->ajax()) {
+            $datosAudit = Audit::where('auditable_type', Item::class)
+                ->where('auditable_id', $id)
+                ->with('user')
+                ->with('auditable');
+            return DataTables::eloquent($datosAudit)
+			->addIndexColumn()
+				->addColumn('model', function ($data) {
+					return "$data->auditable_type (id: $data->auditable_id )";
+				})
+				->addColumn('usuario', function ($data) {
+					return $data->user->name ?? '';
+				})
+				->addColumn('valores_ant', function ($data) {
+					$datos='<table>';
+                    foreach($data->old_values as $attribute => $value){
+                      $datos.='<tr>
+                        <td><b>'.$attribute .'</b></td>
+                        <td>'. $value .'</td>
+                      </tr>';
+                    }
+                  $datos.= '</table>';
+					return $datos;
+				})
+				->addColumn('valores_nue', function ($data) {
+					$datos='<table>';
+                    foreach($data->new_values as $attribute => $value){
+                      $datos.='<tr>
+                        <td><b>'.$attribute .'</b></td>
+                        <td>'. $value .'</td>
+                      </tr>';
+                    }
+                  $datos.= '</table>';
+					return $datos;
+				})
+				->rawColumns(['valores_ant','valores_nue'])
+                ->make(true);
+        }
+    }			
 
 }
