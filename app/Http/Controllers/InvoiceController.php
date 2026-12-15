@@ -116,7 +116,8 @@ class InvoiceController extends Controller
         $rol_revendedor = Role::where('name', 'Revendedor')->first()->id ?? null;
         $data['rol'] = $rol;
         $data['rol_revendedor'] = $rol_revendedor;
-		$this->actualizarEstatusFacturas();
+		$data['comisiones'] = $this->comisiones;
+		//$this->actualizarEstatusFacturas();
         return view('backend.accounting.invoice.list', $data);
     }
 
@@ -5328,6 +5329,13 @@ public function guardarComision($request, $invoice)
                 ]);
             }
         }
+		
+		if ($request->filled('comision')) {
+			$query->whereHas('comision', function ($q) use ($request) {
+				$q->where('tipo', $request->get('comision'));
+			});
+		}
+	
     });
 	
 	
