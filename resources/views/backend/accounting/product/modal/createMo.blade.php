@@ -268,6 +268,7 @@ if ($('#item_id').hasClass("select2-hidden-accessible")) {
         data: function (params) {
             return {
                 tipo: 'interno',
+				sin_interno:1,
                 q: params.term || '' // Si no escribe nada, envía vacío
             };
         },
