@@ -1254,7 +1254,8 @@ class QuotationController extends Controller
         $quotation->delete();*/
 		
 		$quotation = Quotation::where("id", $quotation_id)->first();
-        $quotation->status='Convertida';
+        $quotation->status='Convertido';
+        $quotation->quotations_status='Convertido';
 		$quotation->save();
 
         DB::commit();

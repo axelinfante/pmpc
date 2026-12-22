@@ -471,6 +471,7 @@ public function SearchItems(Request $request)
  */
 private function formatearItems($items, $productsInfo, $menu = 'importado')
 {
+	
     return $items->map(function ($item) use ($productsInfo,$menu) {
         $mensaje = "";
         $disabledRow = false;
@@ -485,13 +486,22 @@ private function formatearItems($items, $productsInfo, $menu = 'importado')
 					$estado = $product->estado ?? '';   
 					$id_producto = $product->idproducto ?? '';
 
-					if ($estado === "Anulado") {
+					/* if ($estado === "Anulado") {
 						$mensaje = " - $id_producto ($estado)";
 						$disabledRow = true; 
 					} else {
 						$mensaje = " (id_prod: $id_producto)";
 						$disabledRow = true;  
+					} */
+					
+					if ($estado === "Anulado" || $estado === "Reservado") {
+						$mensaje = " - $id_producto ($estado)";
+						$disabledRow = true;
+					} else {
+						$mensaje = " (id_prod: $id_producto)";
+						$disabledRow = true;
 					}
+					
 				}	
 		}	
 
@@ -590,7 +600,8 @@ private function SearchGeneral(Request $request)
 
         switch ($tipo) {
             case 'interno':
-                $results = $this->searchCars($term);
+                $results = $this->searchCars($term, 
+				$request->input('sin_interno',0));
                 break;
 			case 'items_productos':
 					$results = $this->searchProductos($term,
@@ -610,7 +621,7 @@ private function SearchGeneral(Request $request)
      * Consulta interna de Cars con la regla de company_id,
      * filtros de estado/exclusión, bloqueados y campos extra.
      */
-			private function searchCars(string $term)
+			private function searchCars(string $term,$includeSinInterno)
 			{
 				$company_id  = (auth()->user()->id == 2) ? company_id_arr() : company_id();
 				$company_ids = (array) $company_id;
@@ -656,7 +667,15 @@ private function SearchGeneral(Request $request)
 						return $item;
 					});
 
-				if ($term === '' || stripos('Sin Interno', $term) !== false) {
+				/*if ($term === '' || stripos('Sin Interno', $term) !== false) {
+					$results->prepend([
+						'id'   => 0,
+						'text' => 'Sin Interno',
+					]);
+				}*/
+				
+				//$includeSinInterno = $request->boolean('include_sin_interno'); // devuelve true solo si viene como 1, true, "true", "on"
+				if ($includeSinInterno && ($term === '' || stripos('Sin Interno', $term) !== false)) {
 					$results->prepend([
 						'id'   => 0,
 						'text' => 'Sin Interno',
@@ -718,13 +737,68 @@ private function SearchGeneral(Request $request)
     }
 
     $cols = array_unique(array_merge(['item_id', 'estado', 'id as idproducto'], $extraProductCols));
+	
 
-    return Product::select($cols)
+
+
+// 1. Buscar lo que ya existe en products
+$products = Product::select([
+        'item_id',
+        'id as idproducto',
+        'estado',
+    ])
+    ->whereIn('item_id', $itemIds)
+    ->where('nro_interno', $carId)
+    ->toBase()
+    ->get()
+    ->keyBy('item_id');
+	
+
+
+// 2. Buscar lo que está en quotation_items con quotations_status Pendiente (o NULL)
+$reserved = \DB::table('quotation_items')
+    ->join('quotations', 'quotations.id', '=', 'quotation_items.quotation_id')
+    ->select([
+        'quotation_items.item_id',
+        'quotations.quotation_number',
+        'quotation_items.id as idproducto', // o 'quotations.id as idproducto'
+    ])
+    ->where('quotation_items.idCar', $carId)
+    ->whereIn('quotation_items.item_id', $itemIds)
+    ->where(function ($query) {
+        $query->where('quotations.quotations_status', 'Pendiente')
+              ->orWhereNull('quotations.quotations_status');
+    })
+    ->get()
+    ->keyBy('item_id');
+
+//	dd($products,$reserved, $itemIds);
+
+// 3. Combinar ambos resultados en una sola colección indexada por item_id
+foreach ($reserved as $itemId => $res) {
+    if ($products->has($itemId)) {
+        if ($products[$itemId]->estado !== 'Anulado') {
+            $products[$itemId]->estado = 'Reservado';
+        }
+    } else {
+        $products->put($itemId, (object) [
+            'item_id'    => $itemId,
+            'idproducto' => $res->quotation_number,
+            'estado'     => 'Reservado',
+        ]);
+    }
+}
+
+return $products;
+	
+	//dd($resultado);
+
+    /*return Product::select($cols)
         ->whereIn('item_id', $itemIds)
         ->where('nro_interno', $carId)
         ->toBase()
         ->get()
-        ->keyBy('item_id');
+        ->keyBy('item_id');*/
 }
 
 
