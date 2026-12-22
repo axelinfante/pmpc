@@ -862,6 +862,7 @@ $('#nro_interno').select2({
         data: function (params) {
             return {
                 tipo: 'interno',
+                sin_interno:1,
                 q: params.term || '' // Si no escribe nada, envía vacío
             };
         },

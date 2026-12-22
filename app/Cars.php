@@ -16,8 +16,39 @@ class Cars extends Model implements AuditableTable
 	
 	public const EXCLUDED_CAR_IDS = ['11156', '11628'];
     public const AUTHORIZED_TIPO_CARS = [1,4,5,6,8,12];
-    public const DISABLED_TIPO_CARS  = [4];
+    public const DISABLED_TIPO_CARS  = [0];
+	
 
+	
+	
+/* id	estado		
+1	COMPACTADO	
+4	NO APTO SIN RETIRAR	
+5	NO APTO AUTORIZADO	
+6	APTO	
+8	BD	
+11	NO APTO NO AUTORIZADO
+12	APTO SIN RETIRAR
+13	COMPACTADO POR AJUSTE
+ 
+ 
+- Apto sin retirar - Reserva --> 12
+- No apto autorizado - reserva - menos el motor semiarmado --> 5
+- No apto sin retirar - reserva - menos el motor  --> 4
+- No apto autorizado Autorizado Cotización ( menos el motor)  --> repetido
+- BD - se cotiza y se desarma el motor. --> 6 
+
+id	estado		
+1	COMPACTADO	-  NO SE PUEDE REALIZAR NI COTIZACIÖN Y NI RESERVAS - SOBRE VEHICULO pero si COTIZACION SOBRE PIEZAS DE STOCK.
+4	NO APTO SIN RETIRAR	-  RESERVAS - MENOS EL MOTOR SEMIARMADO
+5	NO APTO AUTORIZADO	-  RESERVAS - MENOS EL MOTOR SEMIARMADO
+6	APTO	- COTIZACION 
+8	BD	- COTIZACION - MENOS EL MOTOR 
+11	NO APTO NO AUTORIZADO -  RESERVAS - MENOS EL MOTOR SEMIARMADO
+12	APTO SIN RETIRAR - RESERVA
+13	COMPACTADO POR AJUSTE - NO SE PUEDE REALIZAR NI COTIZACIÖN Y NI RESERVAS - SOBRE VEHICULO pero si COTIZACION SOBRE PIEZAS DE STOCK.
+	
+*/
     protected $fillable = [
         'id',
         'fecha_asignacion',
@@ -41,6 +72,97 @@ class Cars extends Model implements AuditableTable
         'no_drnpa',
         'tipo_vehiculo'
     ];
+	
+	public const ESTADO_REGLAS = [
+        1 => [
+            'id' => 1,
+            'estado' => 'COMPACTADO',
+            'descripcion' => 'NO SE PUEDE REALIZAR NI COTIZACIÓN Y NI RESERVAS - SOBRE VEHÍCULO pero si COTIZACIÓN SOBRE PIEZAS DE STOCK.',
+            'permite_cotizacion' => false,
+            'permite_reserva' => false,
+            'permite_cotizacion_stock' => true,
+            'restriccion' => null,
+        ],
+        4 => [
+            'id' => 4,
+            'estado' => 'NO APTO SIN RETIRAR',
+            'descripcion' => 'RESERVAS - MENOS EL MOTOR SEMIARMADO',
+            'permite_cotizacion' => false,
+            'permite_reserva' => true,
+            'permite_cotizacion_stock' => false,
+            'restriccion' => 'MENOS EL MOTOR SEMIARMADO',
+        ],
+        5 => [
+            'id' => 5,
+            'estado' => 'NO APTO AUTORIZADO',
+            'descripcion' => 'RESERVAS - MENOS EL MOTOR SEMIARMADO',
+            'permite_cotizacion' => false,
+            'permite_reserva' => true,
+            'permite_cotizacion_stock' => false,
+            'restriccion' => 'MENOS EL MOTOR SEMIARMADO',
+        ],
+        6 => [
+            'id' => 6,
+            'estado' => 'APTO',
+            'descripcion' => 'COTIZACION',
+            'permite_cotizacion' => true,
+            'permite_reserva' => false,
+            'permite_cotizacion_stock' => false,
+            'restriccion' => null,
+        ],
+        8 => [
+            'id' => 8,
+            'estado' => 'BD',
+            'descripcion' => 'COTIZACION - MENOS EL MOTOR',
+            'permite_cotizacion' => true,
+            'permite_reserva' => false,
+            'permite_cotizacion_stock' => false,
+            'restriccion' => 'MENOS EL MOTOR',
+        ],
+        11 => [
+            'id' => 11,
+            'estado' => 'NO APTO NO AUTORIZADO',
+            'descripcion' => 'RESERVAS - MENOS EL MOTOR SEMIARMADO',
+            'permite_cotizacion' => false,
+            'permite_reserva' => true,
+            'permite_cotizacion_stock' => false,
+            'restriccion' => 'MENOS EL MOTOR SEMIARMADO',
+        ],
+        12 => [
+            'id' => 12,
+            'estado' => 'APTO SIN RETIRAR',
+            'descripcion' => 'RESERVA',
+            'permite_cotizacion' => false,
+            'permite_reserva' => true,
+            'permite_cotizacion_stock' => false,
+            'restriccion' => null,
+        ],
+        13 => [
+            'id' => 13,
+            'estado' => 'COMPACTADO POR AJUSTE',
+            'descripcion' => 'NO SE PUEDE REALIZAR NI COTIZACIÓN Y NI RESERVAS - SOBRE VEHÍCULO pero si COTIZACIÓN SOBRE PIEZAS DE STOCK.',
+            'permite_cotizacion' => false,
+            'permite_reserva' => false,
+            'permite_cotizacion_stock' => true,
+            'restriccion' => null,
+        ],
+    ];
+
+    /**
+     * Devuelve todas las reglas en formato JSON.
+     */
+    public static function getEstadoReglasJson(): string
+    {
+        return json_encode(self::ESTADO_REGLAS, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    }
+
+    /**
+     * Obtiene la regla de un estado específico por su ID.
+     */
+    public static function getReglaPorEstadoId(int $id): ?array
+    {
+        return self::ESTADO_REGLAS[$id] ?? null;
+    }
 
     public function tramitador()
     {

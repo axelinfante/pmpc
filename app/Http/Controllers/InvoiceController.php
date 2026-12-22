@@ -943,8 +943,15 @@ public function store(Request $request)
         $desarmes = Orden_desarme::where('id_venta', $id)->get();
 
         $transactions = Transaction::where("invoice_id", $id)->where("amount", '>', 0)->get();
-		$salesReturns = SalesReturn::with('sales_return_items')->where("customer_id",$invoice->client_id)->where("invoice_id",$invoice->id)->get(); 
-		$salesReturnstotal = SalesReturn::where("customer_id",$invoice->client_id)->where("invoice_id",$invoice->id)->sum('grand_total');
+		/*$salesReturns = SalesReturn::with('sales_return_items')->where("customer_id",$invoice->client_id)->where("invoice_id",$invoice->id)->get(); 
+		$salesReturnstotal = SalesReturn::where("customer_id",$invoice->client_id)->where("invoice_id",$invoice->id)->sum('grand_total');*/
+		$salesReturns = SalesReturn::with('sales_return_items')
+			->where('customer_id', $invoice->client_id)
+			->where('invoice_id', $invoice->id)
+			->get();
+
+		$salesReturnstotal = $salesReturns->sum('grand_total');
+
 		$allReturnItemIds = $salesReturns->pluck('sales_return_items')->flatten()->pluck('product_id')->toArray();
 		//$sales = SalesReturn::where("id",$invoice->client_id)->first();
         if (!$request->ajax()) {
