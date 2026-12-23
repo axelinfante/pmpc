@@ -147,6 +147,15 @@ id	estado
             'restriccion' => null,
         ],
     ];
+	
+	/*
+	$regla = Cars::getReglaPorEstadoId($car->tipo_car_id);
+if ($regla && !$regla['permite_reserva']) {
+    // bloquear reserva
+}
+## JS
+const reglasCars = @json(\App\Models\Cars::ESTADO_REGLAS);
+	*/
 
     /**
      * Devuelve todas las reglas en formato JSON.

@@ -249,28 +249,13 @@
 						{{--class="ajax-modal-2 select2-add"><i class="ti-plus"></i> {{ _lang('Add New') }}</a>--}}
 
 						<label class="control-label">{{ _lang('Vehiculo') }}(Estados: BD / APTO / No Apto Autorizado / Compactado -> Debe colocar observacion)</label>
-						<select class="form-control" name="car_id" id="car_id">
-									</select>
-							{{-- <select class="form-control select2-ajax" data-value="cars.id" data-display="IF(cars.company_id = 1, CONCAT('PM',COALESCE(tipo_vehiculo,''),'-',LPAD(cars.id, 10, '0')), CONCAT('PC',COALESCE(tipo_vehiculo,''),'-',LPAD(cars.id, 10, '0') ))"
-								data-display2="IF(cars.idMarca_modelo > 0, marcas.marca , 'Sin marca')" data-display3="IF(cars.idMarca_modelo > 0,modelos.modelo, 'Sin modelo')"
+							<select class="form-control select2-ajax" data-value="cars.id" data-display=""
+								data-display2="" data-display3=""
 								data-table="cars"
 								data-where="11" name="car_id" id="car_id">
 							<option value="">{{ _lang('- Select Car -') }}</option>
-							--}}
 							
-							{{-- @forelse($vehiculos as $v)
-							@if($v->idEstado !=1)
-								<option {{old('car_id',$idCar ?? '') == $v->id? 'selected' :''}} value="{{
-										$v->id}}">{{ $v->id.' '.
-										($v->marca_modelo->marca->marca ??
-										 '').' '.
-										($v->marca_modelo->modelo->modelo ?? '') .' '. $v->siniestro}}</option>
-							
-							
-							@endif
-							@empty
-							@endforelse --}}
-							{{--</select> --}}
+							</select>
 					</div>
 				</div>
 			{{-- @endif --}}
@@ -596,6 +581,7 @@
 	function habilitarBtn(){
 		let btn = $('#btn-submit');
 		let company = $('#company_id').val();
+		console.log(company);
 		if(company > 0) {
 			btn.prop('disabled', false);
 			clearInterval(interval);
@@ -947,40 +933,6 @@ $(document).on('input', '.input-quantity', function() {
     }
 });
 
-
-car.select2({
-    placeholder: 'Seleccione o busque por número interno...',
-    minimumInputLength: 0, // Permite cargar los 30 primeros sin escribir nada
-    ajax: {
-        url: '{{ url("ajax/post_table_data") }}',
-        type: 'POST',
-        dataType: 'json',
-        delay: 500,
-        headers: {
-            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-        },
-        data: function (params) {
-            return {
-                tipo: 'interno',
-                q: params.term || '' // Si no escribe nada, envía vacío
-            };
-        },
-        processResults: function (data) {
-            return { results: data.results };
-        }
-    },
-     templateSelection: function (data) {
-        if (data.element) {
-            const ignoredKeys = ['id', 'text', 'selected', 'disabled', 'element', '_resultId', 'title'];
-            Object.keys(data).forEach(function (key) {
-                if (!ignoredKeys.includes(key) && data[key] !== null && data[key] !== undefined) {
-                    $(data.element).attr('data-' + key, data[key]);
-                }
-            });
-        }
-        return data.text;
-    }
-});
 
 
 </script>

@@ -5,7 +5,8 @@
 #quotation-table td:nth-child(5){
 	text-align: center !important;
 }
-</style>
+
+ </style>
 <div class="row">
 	<div class="col-12">
 	
@@ -154,15 +155,15 @@
         var quotation_table = $('#quotation-table').DataTable({
 				processing: true,
 				serverSide: true,
-				responsive: false,
-				scrollX: true,
+				//responsive: false,
+				//scrollX: true,
 				orderCellsTop: true,
 				fixedHeader: false,
 				lengthChange: true,
-				stateSave: true,
-				autoWidth: false,
-				ordering: false,
-				searching: true,
+				//stateSave: true,
+				//autoWidth: false,
+				//ordering: false,
+				//searching: true,
 			ajax: '{{ url('reservas/get_table_data') }}',
 			"columns" : [
 				{ data : "quotation_number", name : "quotation_number" },
