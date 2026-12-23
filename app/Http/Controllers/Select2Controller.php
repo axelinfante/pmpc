@@ -70,6 +70,12 @@ class Select2Controller extends Controller
 
         $q = $request->get('q');
 		
+		if ($where == 11 && empty($display)) {
+			$display  = "IF(cars.company_id = 1, CONCAT('PM', COALESCE(tipo_vehiculo, ''), '-', LPAD(cars.id, 10, '0')), CONCAT('PC', COALESCE(tipo_vehiculo, ''), '-', LPAD(cars.id, 10, '0')))";
+			$display2 = "IF(cars.idMarca_modelo > 0, marcas.marca, 'Sin marca')";
+			$display3 = "IF(cars.idMarca_modelo > 0, modelos.modelo, 'Sin modelo')";
+		}
+		
 
         $display_option = "$display as text";
         if ($display2 != '') {
@@ -86,7 +92,8 @@ class Select2Controller extends Controller
             }
 
         }
-
+		
+		
         //    dd($display_option);
 
         if ($where != '') {
