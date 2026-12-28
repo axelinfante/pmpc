@@ -6,7 +6,7 @@
 			<div class="col-md-6">
 				<div class="form-group">
 					<label class="control-label">{{ _lang('Product Name') }}</label>						
-					<input type="text" class="form-control" name="item_name" value="" required>
+					<input type="text" class="form-control" name="item_name" id="item_name" value="" required>
 				</div>
 			</div>
 			
@@ -57,6 +57,16 @@
 									<select class="form-control" name="allcar" id="allcar" required>
 										<option value="0" {{ old('allcar' ?? '0') == '0' ? 'selected' : '' }} >No</option>
 										<option value="1" {{ old('allcar' ?? '') == '1' ? 'selected' : '' }} >Si</option>
+									</select>
+						</div>
+					</div>
+					
+					<div class="col-lg-4 mb-3">	
+						<div class="form-group">
+									<label for="allcar">Secundario <span class="text-danger"></span></label>
+									<select class="form-control" name="secundario" id="secundario" required>
+										<option value="No" {{ old('secundario' ?? '') == 'No' ? 'selected' : '' }}>No</option>
+										<option value="Si" {{ old('secundario' ?? '') == 'Si' ? 'selected' : '' }}>Si</option>
 									</select>
 						</div>
 					</div>

@@ -18,6 +18,26 @@ class Item extends Model implements AuditableTable
 	
 	protected $guarded = [];  
 
+	protected $fillable = [
+    'item_name',
+    'extra_datos',
+    'item_type',
+    'company_id',
+    'allCar',
+    'activo',
+    'categoria',
+    'type',
+    'combo_producto',
+    'con_oblea',
+    'importado',
+    'secundario',
+	];
+
+protected $casts = [
+    'extra_datos' => 'array',
+    'allCar'      => 'boolean',
+];
+	
     public function product()
     {
         return $this->hasOne('App\Product',"item_id")->withDefault();

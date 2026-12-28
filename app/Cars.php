@@ -14,10 +14,15 @@ class Cars extends Model implements AuditableTable
     use HasFactory;
     use Auditable;
 	
-	public const EXCLUDED_CAR_IDS = ['11156', '11628'];
-    public const AUTHORIZED_TIPO_CARS = [1,4,5,6,8,12];
-    public const DISABLED_TIPO_CARS  = [0];
+	public const EXCLUDED_IMPORTADO = ['11628'];
+	public const EXCLUDED_SIN_LIMITE = ['11156'];
+	public const EXCLUDED_CAR_IDS     = [
+		...Cars::EXCLUDED_IMPORTADO,
+		...Cars::EXCLUDED_SIN_LIMITE,
+	];
 	
+    public const AUTHORIZED_TIPO_CARS = [1,4,5,6,8,11,12,13];
+    public const DISABLED_TIPO_CARS  = [0];
 
 	
 	
@@ -42,10 +47,10 @@ id	estado
 1	COMPACTADO	-  NO SE PUEDE REALIZAR NI COTIZACIÖN Y NI RESERVAS - SOBRE VEHICULO pero si COTIZACION SOBRE PIEZAS DE STOCK.
 4	NO APTO SIN RETIRAR	-  RESERVAS - MENOS EL MOTOR SEMIARMADO
 5	NO APTO AUTORIZADO	-  RESERVAS - MENOS EL MOTOR SEMIARMADO
-6	APTO	- COTIZACION 
-8	BD	- COTIZACION - MENOS EL MOTOR 
+-6	APTO	- COTIZACION 
+-8	BD	- COTIZACION - MENOS EL MOTOR 
 11	NO APTO NO AUTORIZADO -  RESERVAS - MENOS EL MOTOR SEMIARMADO
-12	APTO SIN RETIRAR - RESERVA
+12	APTO SIN RETIRAR - RESERVAS
 13	COMPACTADO POR AJUSTE - NO SE PUEDE REALIZAR NI COTIZACIÖN Y NI RESERVAS - SOBRE VEHICULO pero si COTIZACION SOBRE PIEZAS DE STOCK.
 	
 */
@@ -255,5 +260,110 @@ const reglasCars = @json(\App\Models\Cars::ESTADO_REGLAS);
 {
     return $this->belongsTo('App\CambioEstadoCar', 'idEstado', 'id_estado');
 }
+
+public function scopeAutorizadosPorRegla($query, ?string $permiso = null, string $columna = 'tipo_car')
+{
+    return $query->whereIn($columna, self::getTiposAutorizados($permiso));
+}
+/* Cars::autorizadosPorRegla('permite_cotizacion')->get();*/
+
+
+/**
+ * Filtra los IDs autorizados de AUTHORIZED_TIPO_CARS según uno o varios permisos.
+ *
+ * @param string|array|null $permisos Ej: 'permite_cotizacion', ['permite_cotizacion', 'permite_cotizacion_stock'] o null (todos)
+ * @param bool              $soloIds  true: devuelve array de IDs | false: devuelve reglas completas
+ * @return array
+ */
+public static function getTiposAutorizados($permisos = null, bool $soloIds = true): array
+{
+    $listaPermisos = is_string($permisos) ? [$permisos] : $permisos;
+
+    $filtrados = array_filter(
+        self::ESTADO_REGLAS,
+        function (array $regla, int $id) use ($listaPermisos) {
+            if (!in_array($id, self::AUTHORIZED_TIPO_CARS, true)) {
+                return false;
+            }
+
+            if ($listaPermisos !== null && count($listaPermisos) > 0) {
+                foreach ($listaPermisos as $permiso) {
+                    if (($regla[$permiso] ?? false) === true) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            return true;
+        },
+        ARRAY_FILTER_USE_BOTH
+    );
+
+    return $soloIds ? array_keys($filtrados) : $filtrados;
+}
+/*
+// 1. Cotización + Stock: [1, 6, 8, 13]
+$idsCotizacionYStock = Cars::getTiposAutorizados(['permite_cotizacion', 'permite_cotizacion_stock']);
+
+// 2. Reserva + Stock: [1, 4, 5, 11, 12, 13]
+$idsReservaYStock = Cars::getTiposAutorizados(['permite_reserva', 'permite_cotizacion_stock']);
+
+// 3. Directo en la consulta Eloquent:
+$cars = Cars::whereNotIn('id', Cars::EXCLUDED_CAR_IDS)
+    ->whereIn('idEstado', Cars::getTiposAutorizados(['permite_cotizacion', 'permite_cotizacion_stock']))
+    ->get();
+*/
+
+/**
+ * Filtra los IDs autorizados de AUTHORIZED_TIPO_CARS según una regla o permiso.
+ *
+ * @param string|null $permiso  'permite_cotizacion' | 'permite_reserva' | 'permite_cotizacion_stock' | null (devuelve todos los autorizados)
+ * @param bool        $soloIds  true: devuelve array de IDs [6, 8] | false: devuelve array completo con las reglas
+ * @return array
+ */
+public static function getTiposAutorizados_old(?string $permiso = null, bool $soloIds = true): array
+{
+    $filtrados = array_filter(
+        self::ESTADO_REGLAS,
+        function (array $regla, int $id) use ($permiso) {
+            // 1. Solo permitir los que estén en AUTHORIZED_TIPO_CARS
+            if (!in_array($id, self::AUTHORIZED_TIPO_CARS, true)) {
+                return false;
+            }
+
+            // 2. Si se pasa un permiso, validar que sea true en esa regla
+            if ($permiso !== null) {
+                return ($regla[$permiso] ?? false) === true;
+            }
+
+            return true;
+        },
+        ARRAY_FILTER_USE_BOTH
+    );
+
+    return $soloIds ? array_keys($filtrados) : $filtrados;
+}
+/* 
+// 1. Todos los tipos autorizados: [1, 4, 5, 6, 8, 12]
+$todos = Cars::getTiposAutorizados();
+
+// 2. Solo los autorizados que permiten cotización: [6, 8]
+$cotizables = Cars::getTiposAutorizados('permite_cotizacion');
+
+// 3. Solo los autorizados que permiten reserva: [4, 5, 12]
+$reservables = Cars::getTiposAutorizados('permite_reserva');
+
+// 4. Solo los autorizados que permiten cotización sobre stock: [1]
+$stock = Cars::getTiposAutorizados('permite_cotizacion_stock');
+
+// 5. Obtener el detalle completo (estado, descripcion, restriccion) en lugar de solo IDs
+$detalleCotizables = Cars::getTiposAutorizados('permite_cotizacion', false);
+
+// 6. Uso directo en una consulta Laravel:
+$cars = Cars::whereIn('tipo_car', Cars::getTiposAutorizados('permite_reserva'))->get(); 
+
+
+*/
 	
 }

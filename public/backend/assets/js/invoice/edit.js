@@ -200,9 +200,14 @@ $(document).on('input', '.input-quantity', function() {
     }
     let InternoVehiculo = $('#car_id option:selected').val();
 	
-	var isImportado = importadoIds.includes(InternoVehiculo);
+	var carIdStr = String(InternoVehiculo);
+	var isImportado = importadoIds.map(String).includes(carIdStr);
+	var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
 
-	if (!isImportado) {
+	//var isImportado = importadoIds.includes(InternoVehiculo);
+	
+
+	if (!isImportado && !isSinLimite) {
 		if ($("#order-table > tbody > #product-" + InternoVehiculo + product_id).length > 0) {
 			if (typeof $.toast !== 'undefined') {
 				$.toast({ 
@@ -231,8 +236,12 @@ $(document).on('input', '.input-quantity', function() {
 					   var unit_cost = 1;
 					   var sub_total = 1;
 					   
-					   let maxCantidad = isImportado ? 100 : 1;
-						let esBloqueado = isImportado ? '':'readonly style="background-color: #eee; cursor: not-allowed;"';
+					     let sinRestriccion = isImportado || isSinLimite;
+						 let maxCantidad = sinRestriccion ? 100 : 1;
+						 let esBloqueado = sinRestriccion ? '' : 'readonly style="background-color: #eee; cursor: not-allowed;"';
+					   
+					   //let maxCantidad = isImportado ? 100 : 1;
+						//let esBloqueado = isImportado ? '':'readonly style="background-color: #eee; cursor: not-allowed;"';
 
 					let product_row = `
 						<tr id="product-${product.id}">

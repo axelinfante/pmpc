@@ -253,41 +253,15 @@ Venta menos a 30000'  ? 'selected' : '' }}
 						{{-- @if($idCar || !$idProduct) --}}
 							<div class="col-md-6 {{$class}}">
 								<div class="form-group">
-								<!--<label class="control-label">{{ _lang('Vehiculo') }}(Estados: BD / APTO / No Apto Autorizado)</label>
-									<select class="form-control select2-ajax" data-value="cars.id" data-display="IF(cars.company_id = 1, CONCAT('PM-',cars.id), CONCAT('PC-',cars.id))"
-											{{-- data-display2="marcas.marca" data-display3="modelos.modelo" --}}
-											data-display2="IF(cars.idMarca_modelo > 0, marcas.marca , 'Sin marca')" data-display3="IF(cars.idMarca_modelo > 0,modelos.modelo, 'Sin modelo')"
-											data-table="cars"
-											data-where="11" name="car_id" id="car_id">
-										<option value="">{{ _lang('- Select Car -') }}</option>
-										@forelse($vehiculos as $v)
-											<option {{old('car_id',$idCar ?? '') == $v->id? 'selected' :''}} value="{{
-										$v->id}}">{{
-										($v->marca_modelo->marca->marca ??
-										 '').' '.
-										($v->marca_modelo->modelo->modelo ?? '') .' '. $v->siniestro}}</option>
-										@empty
-										@endforelse
-									</select>-->
-								<label class="control-label">{{ _lang('Vehiculo') }}(Estados: BD / APTO / No Apto Autorizado / Compactado -> Debe colocar observacion)</label>
-						<select class="form-control select2-ajax" data-value="cars.id" data-display="IF(cars.company_id = 1, CONCAT('PM',COALESCE(tipo_vehiculo,''),'-',LPAD(cars.id, 10, '0')), CONCAT('PC',COALESCE(tipo_vehiculo,''),'-',LPAD(cars.id, 10, '0') ))"
-								data-display2="IF(cars.idMarca_modelo > 0, marcas.marca , 'Sin marca')" data-display3="IF(cars.idMarca_modelo > 0,modelos.modelo, 'Sin modelo')"
+						<label class="control-label">{{ _lang('Vehiculo') }}(Estados: BD / APTO / No Apto Autorizado / Compactado -> Debe colocar observacion)</label>
+							<select class="form-control select2-ajax" data-value="cars.id" data-display=""
+								data-display2="" data-display3=""
 								data-table="cars"
 								data-where="11" name="car_id" id="car_id">
 							<option value="">{{ _lang('- Select Car -') }}</option>
-							{{-- @forelse($vehiculos as $v)
-							@if($v->idEstado !=1)
-								<option {{old('car_id',$idCar ?? '') == $v->id? 'selected' :''}} value="{{
-										$v->id}}">{{ $v->id.' '.
-										($v->marca_modelo->marca->marca ??
-										 '').' '.
-										($v->marca_modelo->modelo->modelo ?? '') .' '. $v->siniestro}}</option>
 							
-							
-							@endif
-							@empty
-							@endforelse --}}
-						</select>
+							</select>
+						
 								</div>
 							</div>
 						{{-- @endif --}}
@@ -685,7 +659,9 @@ Venta menos a 30000'  ? 'selected' : '' }}
     let product = $('#product');
 	let product1 = $('#product1');
 
-	var importadoIds = ['11156', '11628'];
+	//var importadoIds = ['11156', '11628'];
+	const importadoIds = @json(\App\Cars::EXCLUDED_IMPORTADO);;
+	const sinlimiteIds = @json(\App\Cars::EXCLUDED_SIN_LIMITE);;
 	
 	if($('#company_id').val() != '') {
                         // console.log(data.company);
@@ -696,93 +672,14 @@ Venta menos a 30000'  ? 'selected' : '' }}
            
 	}
 
-   /*if(car.val()){
-        //$('#productLink_').prop('href',"{{route('products.create')}}?idCar="+car.val());
-        $('#product').prop('data-idCar',car.val());
-		$('#product1').prop('data-idCar', carId);
-		var isImportado = importadoIds.includes(carId);
-
-
-        product.data('option','products.nro_interno = '+ car.val());
-		
-
-        var display2 = "";
-        if( typeof  product.data('display2') !== "undefined" ){
-            display2 = "&display2=" +  product.data('display2');
-        }
-
-        var display3 = "";
-        if( typeof  product.data('display3') !== "undefined" ){
-            display3 = "&display3=" +  product.data('display3');
-        }
-
-        //console.log(product.data('option'));
-        product.select2({
-            ajax: {
-                url: _url + '/ajax/get_table_data?table=' + product.data('table') + '&value=' + product.data('value') +
-                '&display=' + product.data('display') + display2 + display3 + '&where=' +product.data('where')+
-                '&option=' +product.data('option'),
-                processResults: function (data) {
-
-                    return {
-                        results: data
-                    };
-                }
-            }
-        });
-    }
-    car.change(function() {
-		//$('#productLink').css('pointer-events', 'none').attr('disabled', true);
-		$('.select-product-container').find('#productLink').css('pointer-events', 'auto').removeClass('disabled');
-        product.prop('data-option','products.nro_interno = ' + $(this).val());
-       // console.log(product.prop('data-option'));
-        //product.select2({});
-
-        var display2 = "";
-        if( typeof  product.data('display2') !== "undefined" ){
-            display2 = "&display2=" +  product.data('display2');
-        }
-
-        var display3 = "";
-        if( typeof  product.data('display3') !== "undefined" ){
-            display3 = "&display3=" +  product.data('display3');
-        }
-
-        //$('#productLink_').prop('href',"{{route('products.create')}}?idCar="+car.val());
-        $('#product').prop('data-idCar',car.val());
-
-
-     
-		
-		product.select2({
-				placeholder: 'Buscar ...',
-				allowClear: true,
-			ajax: {
-				url: _url + '/ajax/get_table_data?table=' + product.data('table') + 
-					  '&value=' + product.data('value') +
-					  '&display=' + product.data('display') + display2 + display3 + 
-					  '&where=' + product.data('where') +
-					  '&car_id=' + $(this).val() +
-					  '&option= products.car_id = ' + $(this).val(),
-        delay: 250,
-        dataType: 'json',
-        processResults: function (data) {
-			    return {
-                    results: data
-                };
-        }
-    }
-});
-
-
-
-    })
-	*/
+  
 	
 	
     if (car.val() != '') {
     var carId = car.val();
-	var isImportado = importadoIds.includes(carId);
+	var carIdStr = String(carId);
+	var isImportado = importadoIds.map(String).includes(carIdStr);
+	var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
 
     $('#product').prop('data-idCar', carId);
     $('#product1').prop('data-idCar', carId);
@@ -797,6 +694,7 @@ Venta menos a 30000'  ? 'selected' : '' }}
     var p1_display3 = (typeof product1.data('display3') !== "undefined") ? "&display3=" + product1.data('display3') : "";
 
     var menuParam = isImportado ? 'importado' : 'primario';
+	
 
     product.select2({
         placeholder: 'Buscar ...',
@@ -808,6 +706,7 @@ Venta menos a 30000'  ? 'selected' : '' }}
                  '&where=' + product.data('where') +
                  '&car_id=' + carId +
                  '&menu=' + menuParam +
+			     '&sinlimite=' + isSinLimite +
                  '&option=products.car_id = ' + carId,
             delay: 250,
             dataType: 'json',
@@ -832,6 +731,7 @@ Venta menos a 30000'  ? 'selected' : '' }}
                      '&where=' + product1.data('where') +
                      '&car_id=' + carId +
                      '&menu=secundario' +
+					  '&sinlimite=' + isSinLimite +
                      '&option=products.car_id = ' + carId,
                 delay: 250,
                 dataType: 'json',
@@ -854,7 +754,11 @@ Venta menos a 30000'  ? 'selected' : '' }}
 
 car.change(function() {
     var carId = $(this).val();
-	var isImportado = importadoIds.includes(carId);
+	//var isImportado = importadoIds.includes(carId);
+	var carIdStr = String(carId);
+	var isImportado = importadoIds.map(String).includes(carIdStr);
+	var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
+	
     if (carId != '') {
         $('#productLink').removeClass('d-none');
 
@@ -884,6 +788,7 @@ car.change(function() {
                      '&where=' + product.data('where') +
                      '&car_id=' + carId +
                      '&menu=' + menuParam + 
+					  '&sinlimite=' + isSinLimite +
                      '&option= products.car_id = ' + carId,
                 delay: 250,
                 dataType: 'json',
@@ -908,6 +813,7 @@ car.change(function() {
                          '&where=' + product1.data('where') +
                          '&car_id=' + carId +
                          '&menu=secundario' + 
+						  '&sinlimite=' + isSinLimite +
                          '&option= products.car_id = ' + carId,
                     delay: 250,
                     dataType: 'json',

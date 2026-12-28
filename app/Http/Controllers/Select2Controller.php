@@ -31,6 +31,11 @@ class Select2Controller extends Controller
 			return self::SearchGeneral($request);
 		}
 		
+		$permiso = match ($request->get('accion')) {
+			'reserva' => 'permite_reserva',
+			'stock'   => 'permite_cotizacion_stock',
+			default   => ['permite_cotizacion'], // Por defecto: [6, 8]
+		};
 		
 		if ($request->get('where')=="101"){
 			return self::SearchCliente($request);
@@ -39,7 +44,7 @@ class Select2Controller extends Controller
 			return self::SearchProducts($request);
 		}
 		if ($request->get('where')=="100"){
-			return self::SearchItems($request);
+			return self::SearchItems($request, $permiso);
 		}
 		
         $companias_global= empty(session('cia')) ? company_id_arr() : company_id_arr(); company_id_arr();
@@ -72,8 +77,11 @@ class Select2Controller extends Controller
 		
 		if ($where == 11 && empty($display)) {
 			$display  = "IF(cars.company_id = 1, CONCAT('PM', COALESCE(tipo_vehiculo, ''), '-', LPAD(cars.id, 10, '0')), CONCAT('PC', COALESCE(tipo_vehiculo, ''), '-', LPAD(cars.id, 10, '0')))";
-			$display2 = "IF(cars.idMarca_modelo > 0, marcas.marca, 'Sin marca')";
-			$display3 = "IF(cars.idMarca_modelo > 0, modelos.modelo, 'Sin modelo')";
+			//$display2 = "IF(cars.idMarca_modelo > 0, marcas.marca, 'Sin marca')";
+			//$display3 = "IF(cars.idMarca_modelo > 0, modelos.modelo, 'Sin modelo')";
+			
+			$display2 = "IF(cars.idMarca_modelo > 0, COALESCE(NULLIF(marcas.marca, ''), 'Sin marca'), 'Sin marca')";
+			$display3 = "IF(cars.idMarca_modelo > 0, COALESCE(NULLIF(modelos.modelo, ''), 'Sin modelo'), 'Sin modelo')";
 		}
 		
 
@@ -256,10 +264,11 @@ class Select2Controller extends Controller
                         'marca_modelos.idModelo',
                         '=',
                         'modelos.id'
-                    )->where(function ($q) use ($companias_global) {
+                    )->where(function ($q) use ($companias_global,$permiso) {
 						// Obtener los estados permitidos para Venta (los autorizados menos los deshabilitados)
-						$estadosVenta = array_diff(Cars::AUTHORIZED_TIPO_CARS, Cars::DISABLED_TIPO_CARS);
-                        $q->whereIn('cars.idEstado', $estadosVenta);
+						//$estadosVenta = array_diff(Cars::AUTHORIZED_TIPO_CARS, Cars::DISABLED_TIPO_CARS);
+                        //$q->whereIn('cars.idEstado', $estadosVenta);
+						$q->whereIn('cars.idEstado', Cars::getTiposAutorizados($permiso));
                         //$q->whereIn('cars.idEstado', [1,5,6,8,12]);
 						$q->whereIn("cars.company_id",$companias_global);
                         //$q->where('cars.idEstado', 5)->orwhere('cars.idEstado', 6)->orwhere('cars.idEstado', 8);
@@ -394,7 +403,7 @@ $query = Product::query()
 
 // 3. Bloque de búsqueda condicional
 if (empty($search)) {
-    $result = $query->limit(30)
+    $result = $query->limit(50)
         ->groupBy('products.id')
         ->orderBy('products.id', 'ASC')
         ->get();
@@ -418,14 +427,26 @@ return $result;
 }
 
 
-public function SearchItems(Request $request)
+public function SearchItems(Request $request, $permiso)
+{
+		$term = trim((string) $request->input('q', ''));
+		$sinLimite = $request->boolean('sinlimite');
+		$itemsFormateados = $this->searchProductos($term,
+		(string) $request->input('menu', ''),
+		$request->input('car_id',0), $sinLimite
+		);
+	return $itemsFormateados;
+}
+
+public function SearchItems_old(Request $request)
 {
     $search = $request->input('q');
     $carId = $request->input('car_id');
     $currentId = $request->input('current_id');
     $menu = $request->input('menu',''); 
 	$allCarValor = ($menu === 'secundario') ? 0 : 1;
-    
+	$sinLimite = $request->boolean('sinlimite'); // Convierte 'true'/1/'on' a true y 'false'/0/'' a false
+	
     // 1. Creamos la consulta base
     $query = Item::query()
         ->select('id', 'item_name as text')
@@ -434,8 +455,12 @@ public function SearchItems(Request $request)
              $q->where('activo', 'Si')
 			 ->where('importado',  'Si');
 			}else{
-				$q->where('activo', 'Si')
-				->where('allCar',  $allCarValor);
+				 $q->where('activo', 'Si')
+				  ->where('allCar', $allCarValor);
+				  //->where('importado', 'No');
+				  
+				/*$q->where('activo', 'Si')
+				->where('allCar',  $allCarValor);*/
 			}
 			 
             $q->when($currentId, fn($query) => $query->orWhere('id', $currentId));
@@ -450,28 +475,16 @@ public function SearchItems(Request $request)
             ->orderBy('item_name', 'ASC')
             ->get(); 
     }
-       
-  
-    $productsInfo = $this->obtenerInfoProductos($items->pluck('id'), $carId, $menu);
-    $itemsFormateados = $this->formatearItems($items, $productsInfo, $menu);
+     //  si 
+	 
+	 $menu = ($sinLimite==true) ? 'importado' : $menu;
+
+     $productsInfo = $this->obtenerInfoProductos($items->pluck('id'), $carId, $menu);
+     $itemsFormateados = $this->formatearItems($items, $productsInfo, $menu);
 
 	return $itemsFormateados;
 }
-/**
- * Extrae la información de productos para evitar N+1
- */
-/*private function obtenerInfoProductos_old($itemIds, $carId)
-{
-    if (empty($carId) || $itemIds->isEmpty()) {
-        return collect();
-    }
 
-    return Product::select('item_id', 'estado', 'id as idproducto') 
-        ->whereIn('item_id', $itemIds)
-        ->where('nro_interno', $carId)
-        ->get()
-        ->keyBy('item_id');
-}*/
 
 /**
  * Formatea los items aplicando las reglas de negocio
@@ -605,17 +618,25 @@ private function SearchGeneral(Request $request)
         $tipo = $request->input('tipo');
         $term = trim((string) $request->input('q', ''));
 
+		$permiso = match ($request->get('accion')) {
+			'reserva' => 'permite_reserva',
+			'stock'   => 'permite_cotizacion_stock',
+			default   => ['permite_cotizacion'], // Por defecto: [6, 8]
+		};
+		
+		$sinLimite = $request->boolean('sinlimite'); // Convierte 'true'/1/'on' a true y 'false'/0/'' a false
         switch ($tipo) {
             case 'interno':
                 $results = $this->searchCars($term, 
-				$request->input('sin_interno',0));
+				$request->input('sin_interno',0),
+				$permiso);
                 break;
 			case 'items_productos':
 					$results = $this->searchProductos($term,
 					(string) $request->input('menu', ''),
-					$request->input('nro_interno',0)
+					$request->input('nro_interno',0), $sinLimite
 					);
-                break;
+           break;
 
             default:
                 return response()->json(['results' => []]);
@@ -628,7 +649,7 @@ private function SearchGeneral(Request $request)
      * Consulta interna de Cars con la regla de company_id,
      * filtros de estado/exclusión, bloqueados y campos extra.
      */
-			private function searchCars(string $term,$includeSinInterno)
+			private function searchCars(string $term,$includeSinInterno,$permiso)
 			{
 				$company_id  = (auth()->user()->id == 2) ? company_id_arr() : company_id();
 				$company_ids = (array) $company_id;
@@ -636,10 +657,13 @@ private function SearchGeneral(Request $request)
 				$extraFields = [];
 
 				$selectCols = array_unique(array_merge(['id','company_id','tipo_vehiculo','idEstado'], $extraFields));
+				
+				
 
 				$results = Cars::select($selectCols)
 					->whereNotIn('id', Cars::EXCLUDED_CAR_IDS)
-					->whereIn('idEstado', Cars::AUTHORIZED_TIPO_CARS)
+					//->whereIn('idEstado', Cars::AUTHORIZED_TIPO_CARS)
+					->whereIn('idEstado', Cars::getTiposAutorizados($permiso))
 					->whereIn('company_id', $company_ids)
 					->when($term !== '', function ($query) use ($term) {
 						$query->where(function ($sub) use ($term) {
@@ -692,23 +716,87 @@ private function SearchGeneral(Request $request)
 				return $results->values();
 			}
 			
+private function searchProductos(string $term, string $menu, $carId = null, $sinLimite = false, $currentId = null)
+{
+    $extraFields = [];
+    $selectCols  = array_unique(array_merge(['id', 'item_name as text'], $extraFields));
+
+    $query = Item::query()
+        ->select($selectCols)
+        ->where(function ($q) use ($currentId, $menu) {
+            $q->where(function ($sub) use ($menu) {
+                $sub->where('activo', 'Si');
+
+                switch ($menu) {
+                    case 'primario':
+                    case 'predefinido':
+                        $sub->where('allCar', 1);
+                        break;
+
+                    case 'secundario':
+                        $sub->where('secundario', 'Si');
+                        break;
+
+                    case 'importado':
+                        $sub->where('importado', 'Si');
+                        break;
+
+                   case 'todos':
+    // Solo primarios y secundarios (excluye importados y huérfanos)
+    $sub->where('importado', 'No')
+        ->where(function ($m) {
+            $m->where('allCar', 1)
+              ->orWhere('secundario', 'Si');
+        });
+    break;
+                }
+            });
+
+            if (!empty($currentId)) {
+                $q->orWhere('id', $currentId);
+            }
+        })
+        ->orderBy('item_name', 'ASC');
+
+    if ($term === '') {
+        $items = $query->limit(50)->get();
+    } else {
+        $items = $query->where('item_name', 'LIKE', "%{$term}%")->get();
+    }
+
+    $menu = ($sinLimite == true) ? 'importado' : $menu;
+
+    $productsInfo     = $this->obtenerInfoProductos($items->pluck('id'), $carId, $menu);
+    $itemsFormateados = $this->formatearItems($items, $productsInfo, $menu);
+
+    return $itemsFormateados;
+}			
 			
-	 private function searchProductos(string $term, string $menu, $carId = null, $currentId = null)
+	 private function searchProductos_old(string $term, string $menu, $carId = null,$sinLimite, $currentId = null )
 			{
 		 $extraFields = [];
 		 $selectCols  = array_unique(array_merge(['id', 'item_name as text'], $extraFields));
 		 $allCarValor = ($menu === 'secundario') ? 0 : 1;
+		
 
     $query = Item::query()
         ->select($selectCols)
         ->where(function ($q) use ($currentId, $allCarValor, $menu) {
-            $q->where('activo', 'Si');
+			$q->where('activo', 'Si');
 
             if ($menu === 'importado') {
                 $q->where('importado', 'Si');
             } elseif ($menu !== 'todos') {
                 $q->where('allCar', $allCarValor);
+                    //->where('importado', 'No');
             }
+/*            $q->where('activo', 'Si');
+
+            if ($menu === 'importado') {
+                $q->where('importado', 'Si');
+            } elseif ($menu !== 'todos') {
+                $q->where('allCar', $allCarValor);
+            }*/
 
             if (!empty($currentId)) {
                 $q->orWhere('id', $currentId);
@@ -728,7 +816,8 @@ private function SearchGeneral(Request $request)
 
 	//$productsInfo     = $this->obtenerInfoProductos($items->pluck('id'), $carId, $menu, $extraProductCols);
 	//$itemsFormateados = $this->formatearItems($items, $productsInfo, $menu, $extraItemCols, $extraProductCols);
-
+	 $menu = ($sinLimite==true) ? 'importado' : $menu;
+	 
     $productsInfo     = $this->obtenerInfoProductos($items->pluck('id'), $carId, $menu);
     $itemsFormateados = $this->formatearItems($items, $productsInfo, $menu);
 
