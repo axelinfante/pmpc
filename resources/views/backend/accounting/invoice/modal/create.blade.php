@@ -528,7 +528,9 @@
 	let product1 = $('#product1');
 
 	let is_usd = $('#is_usd');
-	var importadoIds = ['11156', '11628'];
+	//var importadoIds = ['11156', '11628'];
+	const importadoIds = @json(\App\Cars::EXCLUDED_IMPORTADO);;
+	const sinlimiteIds = @json(\App\Cars::EXCLUDED_SIN_LIMITE);;
 
 	$(document).ready(function() {
         $('#acciones').select2({
@@ -608,7 +610,10 @@
 
         //$('#productLink').prop('href',"{{route('products.create')}}?idCar="+car.val());
         $('#product').prop('data-idCar',car.val());
-		var isImportado = importadoIds.includes(carId);
+		//var isImportado = importadoIds.includes(carId);
+		var carIdStr = String(carId);
+		var isImportado = importadoIds.map(String).includes(carIdStr);
+		var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
 
 
         product.data('option','products.car_id = '+ car.val());
@@ -628,21 +633,6 @@
 
 		
 		 var menuParam = isImportado ? 'importado' : 'primario';
-		 
-        /*product.select2({
-            ajax: {
-                url: _url + '/ajax/get_table_data?table=' + product.data('table') + '&value=' + product.data('value') +
-                '&display=' + product.data('display') + display2 + display3 + '&where=' +product.data('where')+
-                '&option=' +product.data('option'),
-				delay: 250,
-                processResults: function (data) {
-
-                    return {
-                        results: data
-                    };
-                }
-            }
-        });*/
 		
 		product.select2({
 				placeholder: 'Buscar ...',
@@ -654,6 +644,7 @@
 					  '&where=' + product.data('where') +
 					  '&car_id=' + $(this).val() +
 					  '&menu=' + menuParam +
+					  '&sinlimite=' + isSinLimite +
 					  '&option= products.car_id = ' + $(this).val(),
         delay: 250,
         dataType: 'json',
@@ -681,6 +672,7 @@
                      '&where=' + product1.data('where') +
                      '&car_id=' + $(this).val() +
                      '&menu=secundario' +
+					 '&sinlimite=' + isSinLimite +
                      '&option=products.car_id = ' + $(this).val(),
                 delay: 250,
                 dataType: 'json',
@@ -711,7 +703,11 @@
     car.change(function() {
 		
    		  var carId = $(this).val();
-		  var isImportado = importadoIds.includes(carId);
+		  //var isImportado = importadoIds.includes(carId);
+		  var carIdStr = String(carId);
+		  var isImportado = importadoIds.map(String).includes(carIdStr);
+		  var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
+		  
 	if (carId != '') {
         product.prop('data-option','products.car_id = ' + $(this).val());
 		product1.prop('data-option', 'products.car_id = ' + carId);
@@ -750,6 +746,7 @@
 					  '&where=' + product.data('where') +
 					  '&car_id=' + $(this).val() +
                       '&menu=' + menuParam + 
+					  '&sinlimite=' + isSinLimite +
 					  '&option= products.car_id = ' + $(this).val(),
         delay: 250,
         dataType: 'json',
@@ -776,6 +773,7 @@
                          '&where=' + product1.data('where') +
                          '&car_id=' + carId +
                          '&menu=secundario' + 
+						 '&sinlimite=' + isSinLimite +
                          '&option= products.car_id = ' + carId,
                     delay: 250,
                     dataType: 'json',
@@ -985,9 +983,12 @@ $(document).on('change', '#product, #product1', function() {
 
 		let InternoVehiculo = $('#car_id option:selected').val();
 		
-		var isImportado = importadoIds.includes(InternoVehiculo);
+		//var isImportado = importadoIds.includes(InternoVehiculo);
+		var carIdStr = String(InternoVehiculo);
+		var isImportado = importadoIds.map(String).includes(carIdStr);
+		var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
 
-	if (!isImportado) {
+	if (!isImportado && !isSinLimite) {
     // Validar si el producto ya fue agregado en la tabla de órdenes
 		/*if ($("#order-table > tbody > #product-" + InternoVehiculo+product_id).length > 0) {
 			if (typeof $.toast !== 'undefined') {$.toast({ position: 'top-right', text: 'Producto ya se encuentra agregado', icon: 'error' });}
@@ -1021,8 +1022,11 @@ $(document).on('change', '#product, #product1', function() {
 					   var unit_cost = 1;
 					   var sub_total = 1;
 					   
-					   let maxCantidad = isImportado ? 100 : 1;
-						let esBloqueado = isImportado ? '':'readonly style="background-color: #eee; cursor: not-allowed;"';
+					    let sinRestriccion = isImportado || isSinLimite;
+						let maxCantidad = sinRestriccion ? 100 : 1;
+						let esBloqueado = sinRestriccion ? '' : 'readonly style="background-color: #eee; cursor: not-allowed;"';
+					   //let maxCantidad = isImportado ? 100 : 1;
+						//let esBloqueado = isImportado ? '':'readonly style="background-color: #eee; cursor: not-allowed;"';
 
 					let product_row = `
 						<tr id="product-${product.id}">

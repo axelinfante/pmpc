@@ -3318,10 +3318,12 @@ $validator = Validator::make($request->all(), [
                 }*/
 				
 			// 1. Verificar si está deshabilitado usando la constante del modelo
-				$disabled = in_array($car->idEstado, Cars::DISABLED_TIPO_CARS) ? 'disabled' : '';
+				/* $disabled = in_array($car->idEstado, Cars::DISABLED_TIPO_CARS) ? 'disabled' : '';
 
 				// 2. Obtener los estados permitidos para Venta (los autorizados menos los deshabilitados)
-				$estadosVenta = array_diff(Cars::AUTHORIZED_TIPO_CARS, Cars::DISABLED_TIPO_CARS);
+				//$estadosVenta   = array_diff(Cars::AUTHORIZED_TIPO_CARS, Cars::DISABLED_TIPO_CARS);
+				$estadosVenta   = Cars::getTiposAutorizados(['permite_cotizacion']); // [6, 8]
+				$estadosReserva = Cars::getTiposAutorizados(['permite_reserva']); // [4, 5, 11, 12]
 
 				if (in_array($car->idEstado, $estadosVenta)) {
 					// Botón de Venta (estados: 1, 5, 6, 8, 12)
@@ -3329,7 +3331,7 @@ $validator = Validator::make($request->all(), [
 					$class = 'btn-primary';
 					$title = _lang('Venta');
 					$icon  = 'ti-shopping-cart-full';
-				} else {
+				} elseif (in_array($car->idEstado, $estadosReserva)) {
 					// Botón de Reserva (incluye el estado 4 deshabilitado y cualquier otro estado)
 					$url   = action('QuotationController@create', ['idCar' => $car->id]);
 					$class = 'btn-warning';
@@ -3344,7 +3346,42 @@ $validator = Validator::make($request->all(), [
 					$disabled,
 					e($title),
 					$icon
-				);
+				); */
+				
+								$disabled = in_array($car->idEstado, Cars::DISABLED_TIPO_CARS) ? 'disabled' : '';
+								$estadosVenta   = Cars::getTiposAutorizados(['permite_cotizacion']); // [6, 8]
+								$estadosReserva = Cars::getTiposAutorizados(['permite_reserva']);    // [4, 5, 11, 12]
+
+								if (in_array($car->idEstado, $estadosVenta)) {
+									// Botón de Venta
+									$url   = action('InvoiceController@create', ['idCar' => $car->id]);
+									$class = 'btn-primary';
+									$title = _lang('Venta');
+									$icon  = 'ti-shopping-cart-full';
+								} elseif (in_array($car->idEstado, $estadosReserva)) {
+									// Botón de Reserva
+									$url   = action('QuotationController@create', ['idCar' => $car->id]);
+									$class = 'btn-warning';
+									$title = _lang('Reserva');
+									$icon  = 'ti-briefcase';
+								} else {
+									// Ninguno de los 2: deshabilitar y url = false
+									$url      = false;
+									$disabled = 'disabled';
+									$class    = 'btn-secondary';
+									$title    = _lang('No disponible');
+									$icon     = 'ti-na';
+								}
+
+								$a .= sprintf(
+									'<a %s class="btn %s btn-xs %s" %s data-title="%s"><i class="%s"></i></a>',
+									$url ? 'href="' . $url . '"' : 'href="javascript:void(0);" aria-disabled="true" tabindex="-1"',
+									$class,
+									$disabled,
+									$url ? 'target="_blank"' : '',
+									e($title),
+									$icon
+								);
 
 
                 return $a;
@@ -6153,6 +6190,7 @@ private function procesarItemsFactura($invoice): array
     ) ?: 'Sin Nro Interno';
 
     $esEliminado = fn ($product) => is_null($product) || filled($product->deleted_at);
+	$items = $items->reject(fn ($item) => $esEliminado($item->product))->values();
 
     // Helper para generar el enlace de fotos compacto usando ajax-modal y ProductController@show
     $getBotonFotos = function ($product, $eliminado) {

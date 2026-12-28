@@ -77,6 +77,15 @@
 						</div>
 					</div>
 					
+					<div class="col-lg-6 mb-3">	
+						<div class="form-group">
+									<label for="allcar">Secundario <span class="text-danger"></span></label>
+									<select class="form-control" name="secundario" id="secundario" required>
+										<option value="No" {{ old('secundario', $item->secundario ?? '') == 'No' ? 'selected' : '' }}>No</option>
+										<option value="Si" {{ old('secundario', $item->secundario ?? '') == 'Si' ? 'selected' : '' }}>Si</option>
+									</select>
+						</div>
+					</div>
 					
 					<div class="col-lg-6 mb-3">					
 						<div class="form-group">

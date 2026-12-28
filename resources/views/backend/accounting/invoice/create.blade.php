@@ -515,7 +515,9 @@
     let product1 = $('#product1');
 
 	let is_usd = $('#is_usd');
-	var importadoIds = ['11156', '11628'];
+	//var importadoIds = ['11156', '11628'];
+	const importadoIds = @json(\App\Cars::EXCLUDED_IMPORTADO);;
+	const sinlimiteIds = @json(\App\Cars::EXCLUDED_SIN_LIMITE);;
 
 	$(document).ready(function() {
         $('#acciones').select2({
@@ -581,11 +583,11 @@
 	function habilitarBtn(){
 		let btn = $('#btn-submit');
 		let company = $('#company_id').val();
-		console.log(company);
+		//console.log(company);
 		if(company > 0) {
 			btn.prop('disabled', false);
 			clearInterval(interval);
-			console.log('b')
+		//	console.log('b')
 		}else{
 			btn.prop('disabled', true);
 			// console.log('c')
@@ -595,7 +597,11 @@
 	
 	if (car.val() != '') {
     var carId = car.val();
-	var isImportado = importadoIds.includes(carId);
+	//var isImportado = importadoIds.includes(carId);
+	//var isSinLimite = sinlimiteIds.includes(carId);
+	var carIdStr = String(carId);
+	var isImportado = importadoIds.map(String).includes(carIdStr);
+	var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
 
     $('#product').prop('data-idCar', carId);
     $('#product1').prop('data-idCar', carId);
@@ -610,7 +616,6 @@
     var p1_display3 = (typeof product1.data('display3') !== "undefined") ? "&display3=" + product1.data('display3') : "";
 
     var menuParam = isImportado ? 'importado' : 'primario';
-
     product.select2({
         placeholder: 'Buscar ...',
         allowClear: true,
@@ -621,6 +626,7 @@
                  '&where=' + product.data('where') +
                  '&car_id=' + carId +
                  '&menu=' + menuParam +
+                 '&sinlimite=' + isSinLimite +
                  '&option=products.car_id = ' + carId,
             delay: 250,
             dataType: 'json',
@@ -645,6 +651,7 @@
                      '&where=' + product1.data('where') +
                      '&car_id=' + carId +
                      '&menu=secundario' +
+					 '&sinlimite=' + isSinLimite +
                      '&option=products.car_id = ' + carId,
                 delay: 250,
                 dataType: 'json',
@@ -667,7 +674,11 @@
 
 car.change(function() {
     var carId = $(this).val();
-	var isImportado = importadoIds.includes(carId);
+	//var isImportado = importadoIds.includes(carId);
+	//var isSinLimite = sinlimiteIds.includes(carId);
+	var carIdStr = String(carId);
+	var isImportado = importadoIds.map(String).includes(carIdStr);
+	var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
     if (carId != '') {
         $('#productLink').removeClass('d-none');
 
@@ -697,6 +708,7 @@ car.change(function() {
                      '&where=' + product.data('where') +
                      '&car_id=' + carId +
                      '&menu=' + menuParam + 
+					 '&sinlimite=' + isSinLimite +
                      '&option= products.car_id = ' + carId,
                 delay: 250,
                 dataType: 'json',
@@ -721,6 +733,7 @@ car.change(function() {
                          '&where=' + product1.data('where') +
                          '&car_id=' + carId +
                          '&menu=secundario' + 
+						 '&sinlimite=' + isSinLimite +
                          '&option= products.car_id = ' + carId,
                     delay: 250,
                     dataType: 'json',
@@ -849,9 +862,14 @@ function validar_summary() {
     }
     let InternoVehiculo = $('#car_id option:selected').val();
 	
-	var isImportado = importadoIds.includes(InternoVehiculo);
+	//var isImportado = importadoIds.includes(InternoVehiculo);
+	
+	var carIdStr = String(InternoVehiculo);
+	var isImportado = importadoIds.map(String).includes(carIdStr);
+	var isSinLimite = sinlimiteIds.map(String).includes(carIdStr);
 
-	if (!isImportado) {
+	//if (!isImportado) {
+	if (!isImportado && !isSinLimite) {
     // Validar si el producto ya fue agregado en la tabla de órdenes
 		if ($("#order-table > tbody > #product-" + InternoVehiculo + product_id).length > 0) {
 			if (typeof $.toast !== 'undefined') {
@@ -878,8 +896,12 @@ function validar_summary() {
         item_id: product_id
     };
 	
-   let maxCantidad = isImportado ? 100 : 1;
-   let esBloqueado = isImportado ? '':'readonly style="background-color: #eee; cursor: not-allowed;"';
+   //let maxCantidad = isImportado ? 100 : 1;
+   //let esBloqueado = isImportado ? '':'readonly style="background-color: #eee; cursor: not-allowed;"';
+   
+   let sinRestriccion = isImportado || isSinLimite;
+   let maxCantidad = sinRestriccion ? 100 : 1;
+   let esBloqueado = sinRestriccion ? '' : 'readonly style="background-color: #eee; cursor: not-allowed;"';
 
     
     var unit_cost = 1;
