@@ -587,24 +587,39 @@ class ProductController extends Controller
 		if ($request->ajax()) {
 			$data = Item::where("item_type", "product")
 					->orderBy("item_name", "asc");//->get();			
-			 if ($request->has('filtrado')) {
-						 switch ($request->get('filtrado')) {
-							case 'predefinido':
-								$data->where("allCar", 1);
-								$data->where("activo", 'Si');
-								break;
-							case 'activos':
-								$data->where(function ($query) {
-									$query->where('allCar', 0)
-									->orWhereNull('allCar');
-									});
-									$data->where("activo", 'Si');
-								break;
-							case 'inactivos':
-								$data->where("activo", 'No');
-								break;
-						}
-                }
+			if ($request->filled('filtrado')) {
+				switch ($request->get('filtrado')) {
+					case 'predefinido': // Primario
+						$data->where('allCar', 1)
+							 ->where('activo', 'Si');
+						break;
+
+					case 'secundario': // Secundario (no mezcla importados)
+						$data->where('secundario', 'Si')
+							 ->where('activo', 'Si');
+						break;
+
+					case 'importado': // Importado
+						$data->where('importado', 'Si')
+							 ->where('activo', 'Si');
+						break;
+
+				case 'inactivos': // Inactivos o activos sin menú asignado
+    $data->where(function ($query) {
+        $query->where('activo', 'No')
+              ->orWhere(function ($sub) {
+                  $sub->where('activo', 'Si')
+                      ->where(function ($q) {
+                          $q->where('allCar', 0)
+                            ->orWhereNull('allCar');
+                      })
+                      ->where('secundario', 'No')
+                      ->where('importado', 'No');
+              });
+    });
+    break;
+				}
+			}
             return Datatables::eloquent($data)
                 ->addIndexColumn()
 				->addColumn('action', function ($data) {
@@ -656,6 +671,14 @@ class ProductController extends Controller
                     }
 
 					return $row->importado ?? "";
+				})
+				->editColumn('secundario', function ($car) {
+				
+					if (!isset($request->exportar)){
+                        return view('backend.accounting.item.include.secundario', ['data' => $car]);
+                    }
+
+					return $row->secundario ?? "";
 				})
 				
 				->rawColumns(['action','allCar','activo','combo_producto'])
@@ -714,6 +737,7 @@ class ProductController extends Controller
         $item->con_oblea = $request->con_oblea;
         $item->allCar = $request->allcar ?? 0;
 		$item->importado = $request->importado ?? 'No';
+		$item->secundario = $request->secundario ?? 'No';
 		$item->combo_producto = !empty($productosSeleccionados) ? json_encode($productosSeleccionados) : null;
         $item->activo = $request->activo;
 
