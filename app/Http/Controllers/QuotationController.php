@@ -53,6 +53,8 @@ class QuotationController extends Controller
 
     public $status;
     public $autorizados;
+	private const estadosReserva = Cars::getTiposAutorizados(['permite_reserva']);
+	
     public function __construct()
     {
         date_default_timezone_set(get_company_option('timezone', get_option('timezone', 'Asia/Dhaka')));
@@ -365,7 +367,8 @@ class QuotationController extends Controller
         $idProduct = $request->get('idProduct', false);
         $vehiculo = Cars::with('marca_modelo')->where('id', $idCar)->first();
 		//dd($vehiculo->idEstado);
-		if (in_array($vehiculo->idEstado, array(1,5,6))) {
+		//if (in_array($vehiculo->idEstado, array(1,5,6))) {
+		if (in_array($vehiculo->idEstado, self::estadosReserva)) {
         //if ($vehiculo->idEstado==4){
             return redirect('invoices/buscador_de_piezas')
             ->withErrors("Estado no esta autorizado...".$idCar)
@@ -437,7 +440,8 @@ class QuotationController extends Controller
         }
         $car = Cars::find($request->input('car_id'));
         //if ($car->idEstado==4){
-		if (in_array($car->idEstado, array(1,5,6))) {	
+		//if (in_array($car->idEstado, array(1,5,6))) {	
+		if (in_array($vehiculo->idEstado, self::estadosReserva)) {
             return redirect('reservas/create?idCar='.$car_id)
             ->withErrors("Estado no esta autorizado...")
             ->withInput();
@@ -993,7 +997,8 @@ class QuotationController extends Controller
 
 		$vehiculo = Cars::with('marca_modelo')->where('id', $quotation->car_id)->first();
 
-		if (!in_array($vehiculo->idEstado, array(1,5,6))) {
+		//if (!in_array($vehiculo->idEstado, array(1,5,6))) {
+		if (!in_array($vehiculo->idEstado, self::estadosReserva)) {	
             return redirect('invoices/buscador_de_piezas')
             ->withErrors("Estado no esta autorizado...".$quotation->car_id)
             ->withInput();
