@@ -83,7 +83,7 @@ id	estado
             'id' => 1,
             'estado' => 'COMPACTADO',
             'descripcion' => 'NO SE PUEDE REALIZAR NI COTIZACIÓN Y NI RESERVAS - SOBRE VEHÍCULO pero si COTIZACIÓN SOBRE PIEZAS DE STOCK.',
-            'permite_cotizacion' => false,
+            'permite_cotizacion' => true, //--> no es lo normal compactado no permite sacar piezas 
             'permite_reserva' => false,
             'permite_cotizacion_stock' => true,
             'restriccion' => null,
