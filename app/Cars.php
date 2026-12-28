@@ -101,8 +101,8 @@ id	estado
             'id' => 5,
             'estado' => 'NO APTO AUTORIZADO',
             'descripcion' => 'RESERVAS - MENOS EL MOTOR SEMIARMADO',
-            'permite_cotizacion' => false,
-            'permite_reserva' => true,
+            'permite_cotizacion' => true, //---> false
+            'permite_reserva' => false,  //--> true
             'permite_cotizacion_stock' => false,
             'restriccion' => 'MENOS EL MOTOR SEMIARMADO',
         ],
